@@ -4,14 +4,16 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 die Versionierung an [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [0.4.1] — 2026-12-27
 
 ### Fixed
-- Große ganzzahlige Attributwerte außerhalb von int32 bleiben mit ArduinoJson
-  bei aktivierter 64-Bit-Unterstützung exakt, etwa 2147483648 und 4294967040.
+- Mit aktivierter 64-Bit-Unterstützung gibt ArduinoJson ganzzahlige Attributwerte
+  wie `2147483648` und `4294967040` jetzt ohne Rundung als Dezimalzahlen aus.
 
 ### Changed
 - Die voreingestellte homee-Core-Version ist `2.42.3+8567dd34`.
+- Für ESP32 steigen die Mindestversionen von ESPAsyncWebServer auf `3.12.1`
+  und von AsyncTCP auf `3.6.1`. Die ESP8266-Abhängigkeiten bleiben unverändert.
 
 ### Added
 - Automatische Builds für vier Boards, Cppcheck, Host-Tests mit Sanitizern und
