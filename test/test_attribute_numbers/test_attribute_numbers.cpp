@@ -27,7 +27,8 @@
 #include <unity.h>
 #include <cstring>
 #include <ArduinoJson.h>
-#include "virtualHomee/nodeattributes.hpp"
+#include "virtualHomee/nodes.hpp"
+#include "virtualHomee/homee_defines.h"
 
 namespace {
 
@@ -130,19 +131,58 @@ void test_negative_and_zero_values(void)
     TEST_ASSERT_TRUE_MESSAGE(contains(json, "\"current_value\":0"), "current_value must be 0");
 }
 
-// Values beyond int32 must stay on the double path rather than be cast (UB).
-void test_value_outside_int32_range(void)
+void test_full_color_change(void)
+{
+    nodes collection;
+    auto lamp = new node(1, CANodeProfileDimmableColorLight, "RGB");
+    collection.AddNode(lamp);
+    auto color = lamp->AddAttributes(new nodeAttributes(CAAttributeTypeColor));
+    color->setMaximumValue(0xffffff);
+    color->setCurrentValue(0xff0000);
+    color->setTargetValue(0xffffff);
+    color->setCurrentValue(10000001);
+
+    JsonDocument doc;
+    collection.GetJSONArray(doc["nodes"].to<JsonArray>());
+    String wire;
+    TEST_ASSERT_EQUAL_UINT(measureJson(doc), serializeJson(doc, wire));
+    JsonDocument parsed;
+    TEST_ASSERT_FALSE(deserializeJson(parsed, wire.c_str()));
+    JsonObject attr = parsed["nodes"][0]["attributes"][0];
+    TEST_ASSERT_EQUAL_UINT32(0xffffff, attr["maximum"].as<uint32_t>());
+    TEST_ASSERT_EQUAL_UINT32(0xffffff, attr["target_value"].as<uint32_t>());
+    TEST_ASSERT_EQUAL_UINT32(10000001, attr["current_value"].as<uint32_t>());
+    TEST_ASSERT_EQUAL_UINT32(0xff0000, attr["last_value"].as<uint32_t>());
+    collection.RemoveNodeById(1);
+    TEST_ASSERT_NULL(collection.GetNodeById(1));
+}
+
+void test_large_integer_tokens(void)
+{
+    const int64_t values[] = {-9007199254740991LL, -4294967040LL, -2147483649LL,
+        INT32_MIN, 9999999, 10000000, 10000001, 16777215, INT32_MAX,
+        2147483648LL, 4294967040LL, 4294967295LL, 5000000000LL, 9007199254740991LL};
+    nodeAttributes a(4);
+    for (auto v : values) {
+        a.setCurrentValue(v);
+        JsonDocument doc;
+        a.GetJSONObject(doc.to<JsonObject>());
+        std::string token;
+        serializeJson(doc["current_value"], token);
+        TEST_ASSERT_EQUAL_STRING(std::to_string(v).c_str(), token.c_str());
+    }
+}
+
+void test_beyond_signed_range(void)
 {
     nodeAttributes a(4);
-    a.setMaximumValue(5e9);   // > INT32_MAX
-    String json = serializeAttribute(a);
-
-    JsonDocument check;
-    TEST_ASSERT_EQUAL_MESSAGE(DeserializationError::Ok,
-                              deserializeJson(check, json.c_str()).code(),
-                              "out-of-range value must still produce valid JSON");
-    TEST_ASSERT_EQUAL_DOUBLE_MESSAGE(5e9, check["maximum"].as<double>(),
-                                     "out-of-range value must keep its magnitude");
+    for (double v : {9223372036854775808.0, -1e20, 1e20}) {
+        a.setMaximumValue(v);
+        JsonDocument check;
+        String wire = serializeAttribute(a);
+        TEST_ASSERT_FALSE(deserializeJson(check, wire.c_str()));
+        TEST_ASSERT_DOUBLE_WITHIN(1e-6, 1.0, check["maximum"].as<double>() / v);
+    }
 }
 
 void setUp(void) {}
@@ -157,6 +197,8 @@ int main(int, char**)
     RUN_TEST(test_output_is_valid_json);
     RUN_TEST(test_fractional_values_are_preserved);
     RUN_TEST(test_negative_and_zero_values);
-    RUN_TEST(test_value_outside_int32_range);
+    RUN_TEST(test_full_color_change);
+    RUN_TEST(test_large_integer_tokens);
+    RUN_TEST(test_beyond_signed_range);
     return UNITY_END();
 }

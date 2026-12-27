@@ -7,7 +7,7 @@ namespace {
 // Two reasons. First, ArduinoJson's default exponentiation threshold is 1e7,
 // so a double like the color maximum 16777215 would otherwise serialize as
 // "1.677722e7" — scientific notation, and rounded to 16777220 on top of it.
-// Second, and worse, ArduinoJson 7.4.3 stores any double that fits exactly in
+// Second, with the old 1e9 threshold, ArduinoJson 7.4.3 stores any double that fits exactly in
 // a float as a float, which leaves decomposeFloat() with six decimal places;
 // it subtracts one per integral digit, so eight or more digits drive the count
 // negative and writeDecimals() overruns its stack buffer. Integers take
@@ -17,11 +17,19 @@ namespace {
 // trailing zeros, so the emitted shape is unchanged for ordinary values.
 inline void setNumber(JsonObject doc, const char* key, double_t value)
 {
-    // Range check first — casting an out-of-range double to int32_t is UB.
-    if (value >= -2147483648.0 && value <= 2147483647.0 &&
-        value == static_cast<double_t>(static_cast<int32_t>(value)))
+    // Check bounds before conversion. INT64_MAX rounds up as a double,
+    // so the upper bound must be exclusive.
+#if ARDUINOJSON_USE_LONG_LONG
+    using Integer = int64_t;
+    constexpr double limit = 9223372036854775808.0;
+#else
+    using Integer = int32_t;
+    constexpr double limit = 2147483648.0;
+#endif
+    if (value >= -limit && value < limit &&
+        value == static_cast<double_t>(static_cast<Integer>(value)))
     {
-        doc[key] = static_cast<int32_t>(value);
+        doc[key] = static_cast<Integer>(value);
     }
     else
     {
