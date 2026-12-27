@@ -41,7 +41,7 @@
 //      were used - plain protocol constants, no application code, markup or
 //      assets.
 //
-//      Result of the most recent comparison (2026-11-16): one constant had
+//      Result of the release comparison (2026-11-16): one constant had
 //      changed its value — CANotificationClassWarning moved from 2 to 11, and
 //      the newly added CANotificationClassDeviceAlarm took over the value 2.
 //      Seven further constants had been added, in CAAttributeType (293, 411)
@@ -65,14 +65,11 @@
 // minimal - valid C++11, and does not require scoped enums.
 //
 // Enumerator names are prefixed per group to avoid collisions in the
-// resulting flat (unscoped) namespace. Four groups carry bare member names in
-// the source - CATimeOfDay ("Day", "Night", ...), CAGroupCategory,
-// CADiaryEventType and CADiaryCauseType - and are prefixed here for that
-// reason. This is the only intentional naming deviation from the source.
+// resulting flat (unscoped) namespace. Several groups carry bare member names in
+// the source. See tools/updates.py for the prefix mapping.
 //
-// One constant is a local addition and does not exist in the homee enums:
-// CANodeProfileUnknown (0xFFFFFFFF), a sentinel for "profile not set".
-// It is marked as such at its definition.
+// Four local constants do not exist in the web app. CANodeProfileUnknown
+// is the unset profile. Keep the three ZWaveJs installation codes as well.
 //
 // Node icon strings (the "image" field of node::setImage()) live in the
 // separate homee_icons.h - different provenance, see the notes in that file.

@@ -1,0 +1,61 @@
+name: Aktualisierungen
+on:
+  schedule:
+    - cron: '23 5 * * *'
+    - cron: '43 6 * * 2'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Quelle
+        type: choice
+        options: [homee, libraries]
+        required: true
+      dry_run:
+        description: Nur prüfen
+        type: boolean
+        default: true
+
+permissions: {}
+jobs:
+  update:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      SOURCE: ${{ inputs.source || (github.event.schedule == '43 6 * * 2' && 'libraries' || 'homee') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/updates.py "$SOURCE" --write | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - run: |
+          python3 tools/updates.py check
+          python3 -m unittest discover -s tools
+          git diff --check
+          git diff
+      - if: ${{ !inputs.dry_run }}
+        id: pr
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: bot/update-${{ env.SOURCE }}
+          title: 'Update für ${{ env.SOURCE }}'
+          commit-message: 'Aktualisiere ${{ env.SOURCE }}'
+          body: |
+            Automatischer Vergleich mit den öffentlichen Quellen.
+            Bitte Änderungen und CI vor dem manuellen Merge prüfen.
+            [Prüfbericht](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          add-paths: |
+            src/virtualHomee/homee_defines.h
+            src/virtualHomee/virtualHomee.cpp
+            platformio.ini
+            library.json
+            README.md
+      - if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref "bot/update-$SOURCE"

@@ -61,7 +61,7 @@ private:
     // Reusable TX buffer — protected by _mutex on ESP32.
     // Eliminates per-message heap allocation in the hot path.
 #if defined(ESP32)
-    SemaphoreHandle_t _mutex = nullptr;
+    SemaphoreHandle_t _mutex = xSemaphoreCreateMutex();
     std::atomic<size_t> numberOfWSClients{0};
 #else
     size_t numberOfWSClients = 0;

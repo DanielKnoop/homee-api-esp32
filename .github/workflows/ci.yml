@@ -27,3 +27,23 @@ jobs:
       - run: python3 -m pip install platformio==6.2.0
       - run: pio pkg install -e native
       - run: bash tools/check_rgb.sh
+
+  metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/updates.py check
+      - run: python3 -m unittest discover -s tools
+
+  upstream:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/updates.py homee
+      - run: python3 tools/updates.py libraries

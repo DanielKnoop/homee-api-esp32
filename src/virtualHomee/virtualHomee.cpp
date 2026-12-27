@@ -449,15 +449,12 @@ virtualHomee::virtualHomee()
     : server(7681),
       ws("/connection")
 {
-#if defined(ESP32)
-    _mutex = xSemaphoreCreateMutex();
-#endif
     _txBuf.reserve(512);
 
     String mac = WiFi.macAddress();
     mac.replace(":", "");
     this->homeeId = mac;
-    this->version = "2.41.6+6628d59d";
+    this->version = "2.42.3+8567dd34";
     this->nds.AddNode(new node(-1, 1, "homee"));
 
     initializeWebServer();
