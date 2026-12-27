@@ -1,3 +1,5 @@
-[env:esp32doit-devkit-v1]
-build_flags =   -DpSSID=\"WLAN SSID\"
-                -DpWLANPASSWORD=\"WLAN PASSWORD\"
+; Copy to prod_env.ini locally. CI uses the defaults from main.cpp.
+[wlancredentials]
+build_flags_wlan =
+    -DpSSID=\"WLAN\"
+    -DpWLANPASSWORD=\"PASSWORD\"

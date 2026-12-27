@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  platformio:
+    uses: DanielKnoop/ci-workflows/.github/workflows/platformio.yml@3a0be0bd3567682c86cb1e6954833c7537189ea2 # v1.0.0
+    with:
+      environments: '["esp32doit-devkit-v1","um_tinys3","seeed_xiao_esp32s3","nodemcuv2"]'
+      native: native
+      cppcheck: true
+      artifacts: true
+
+  rgb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install platformio==6.2.0
+      - run: pio pkg install -e native
+      - run: bash tools/check_rgb.sh
