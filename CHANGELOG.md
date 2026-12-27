@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 die Versionierung an [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Fixed
+- Große ganzzahlige Attributwerte außerhalb von int32 bleiben mit ArduinoJson
+  bei aktivierter 64-Bit-Unterstützung exakt, etwa 2147483648 und 4294967040.
+
+### Changed
+- Die voreingestellte homee-Core-Version ist `2.42.3+8567dd34`.
+
+### Added
+- Automatische Builds für vier Boards, Cppcheck, Host-Tests mit Sanitizern und
+  ein vollständiger Test aller 24-Bit-RGB-Werte.
+- Update-Vorschläge für homee, PlatformIO-Bibliotheken und GitHub Actions.
+  Releases werden separat manuell freigegeben.
+
 ## [0.4.0] — 2026-11-16
 
 ### Added

@@ -128,3 +128,63 @@ Die Konstanten-Header gehen auf einen Beitrag von [Oxi75](https://github.com/Oxi
 (PR #5). Danke dafür.
 
 Ich stehe in keiner Verbindung zur homee GmbH oder zu codeatelier GmbH
+
+## Tests und Updates
+
+Die [CI](https://github.com/DanielKnoop/homee-api-esp32/actions/workflows/ci.yml)
+verwendet den [gemeinsamen PlatformIO-Workflow](https://github.com/DanielKnoop/ci-workflows).
+Sie baut die vier Firmware-Umgebungen ohne Zugangsdaten und prüft den Code mit
+Cppcheck. Die Binärdateien sind sieben Tage als Build-Artefakte verfügbar.
+Für lokale Builds kann man `prod_env.ini.example` nach `prod_env.ini` kopieren.
+
+Mit PlatformIO Core 6.2.0, Python 3.11 oder neuer und einem C++17-Compiler
+lassen sich folgende Prüfungen ohne Hardware ausführen.
+
+```sh
+pio test -e native
+bash tools/sanitize.sh
+bash tools/check_rgb.sh
+python3 tools/updates.py check
+python3 -m unittest discover -s tools
+pio run
+```
+
+Der RGB-Test vergleicht jeden der 16.777.216 Werte als Dezimaltext.
+Die Host-Tests prüfen die JSON-Nutzdaten von Nodes und Attribut-Updates.
+Die Netzwerkverbindung und das Verhalten eines physischen Hubs sind davon
+ausgenommen. Den ArduinoJson-Schwellwert für Exponentialnotation bei 1e7
+belassen. Ganzzahlen werden vor der Serialisierung als Integer gespeichert.
+Bei `double` sind alle Ganzzahlen bis einschließlich 2^53 exakt darstellbar.
+Für Nachkommastellen gilt weiterhin die Genauigkeit von ArduinoJson.
+
+### Update-Vorschläge
+
+- Täglich um 05:23 UTC vergleicht `python3 tools/updates.py homee` die
+  bekannten Gruppen mit [my.hom.ee](https://my.hom.ee/scripts/app.min.js).
+  Der Abgleich liest ausschließlich Konstanten. Er führt das JavaScript
+  nicht aus. Die [Release Notes](https://homee.de/pages/release-notes)
+  und der Dateiname im Stable-Link liefern Core-Version und Build-Hash.
+- Dienstags um 06:43 UTC prüft `python3 tools/updates.py libraries` die
+  PlatformIO Registry. Dependabot prüft die GitHub Actions wöchentlich.
+- Lokal schreibt erst `--write` die Änderungen. Auf GitHub startet der
+  manuelle Workflow **Aktualisierungen** standardmäßig als Probelauf.
+  Automatische Änderungen landen in separaten Pull Requests mit eigener CI.
+  Es gibt keinen automatischen Merge.
+- Geänderte oder fehlende Werte, Änderungen an der Gruppenauswahl und
+  unerwartete Formate stoppen den Abgleich. Bei einem roten Lauf die
+  betroffenen Definitionen und die Zuordnung in `tools/updates.py` prüfen.
+  Vier lokale Konstanten bleiben erhalten. Die übrigen 22 Gruppen sind
+  ausdrücklich ausgenommen.
+
+### Releases
+
+1. Auf einem neuen Branch `python3 tools/release.py 0.4.1` mit der gewünschten
+   Version aufrufen. Mit `--write` werden beide Manifeste und das Changelog
+   aktualisiert. Ohne vorbereiteten Unreleased-Abschnitt dienen die Commits
+   seit dem letzten Tag als Entwurf. Änderungen prüfen und per PR übernehmen.
+2. Auf `master` im Workflow **Release freigeben** die vorbereitete Version
+   eingeben. Die Vorschau baut und testet den Stand erneut. Das Ziel
+   **GitHub** erstellt nach erfolgreicher Prüfung Tag und Release mit
+   Firmware und Prüfsummen. Die Binärdateien sind Beispiele mit Platzhaltern.
+3. **PlatformIO** separat für denselben GitHub-Release-Commit starten.
+   Das Repository-Secret `PLATFORMIO_AUTH_TOKEN` muss dafür eingerichtet sein.

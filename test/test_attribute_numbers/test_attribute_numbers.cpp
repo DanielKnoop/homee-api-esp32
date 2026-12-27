@@ -185,6 +185,22 @@ void test_beyond_signed_range(void)
     }
 }
 
+void test_websocket_attribute_update(void)
+{
+    nodeAttributes color(CAAttributeTypeColor, 101);
+    color.setCurrentValue(0xffffff);
+    color.setTargetValue(0xff00ff);
+    JsonDocument doc;
+    color.GetJSONObject(doc["attribute"].to<JsonObject>());
+    String wire;
+    TEST_ASSERT_EQUAL_UINT(measureJson(doc), serializeJson(doc, wire));
+    TEST_ASSERT_TRUE(contains(wire, "\"current_value\":16777215,"));
+    TEST_ASSERT_TRUE(contains(wire, "\"target_value\":16711935,"));
+    JsonDocument update;
+    TEST_ASSERT_FALSE(deserializeJson(update, wire.c_str()));
+    TEST_ASSERT_EQUAL_UINT32(101, update["attribute"]["id"].as<uint32_t>());
+}
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -200,5 +216,6 @@ int main(int, char**)
     RUN_TEST(test_full_color_change);
     RUN_TEST(test_large_integer_tokens);
     RUN_TEST(test_beyond_signed_range);
+    RUN_TEST(test_websocket_attribute_update);
     return UNITY_END();
 }

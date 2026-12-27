@@ -141,7 +141,7 @@ def dependencies(get):
         package = f"{owner}/{name}"
         old = dep.get("version", "")
         spec = package + ("@" + old if old else "")
-        if ini.splitlines().count("\t" + spec) != 1:
+        if [line.strip() for line in ini.splitlines()].count(spec) != 1:
             raise ValueError(f"Abweichende Abhängigkeit: {spec}")
         if get is None:
             continue
@@ -154,8 +154,15 @@ def dependencies(get):
             continue
         new = "^" + latest
         print(f"{package}: {old or 'offen'} -> {new}")
+        if old:
+            # Keep unrelated formatting intact. Match owner and name together.
+            pattern = (r'("owner":\s*"' + re.escape(owner) + r'",\s*"name":\s*"'
+                       + re.escape(name) + r'",\s*"version":\s*")' + re.escape(old) + '"')
+            raw, count = re.subn(pattern, r'\g<1>' + new + '"', raw)
+            if count != 1:
+                raise ValueError(f"Manifest prüfen: {package}")
         dep["version"] = new
-        ini = ini.replace("\t" + spec + "\n", "\t" + package + "@" + new + "\n")
+        ini = ini.replace(spec + "\n", package + "@" + new + "\n")
         repo = "esphome/ESPAsyncTCP" if name == "ESPAsyncTCP-esphome" else package
         marker = f"](https://github.com/{repo})" + (" " + old if old else "")
         if marker not in docs:
