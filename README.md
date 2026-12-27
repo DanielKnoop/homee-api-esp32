@@ -99,8 +99,8 @@ Die Library ist für ESP8266 und ESP32 Boards ausgelegt.
 
 ### ESP32
 * [ArduinoJson](https://github.com/bblanchon/ArduinoJson) ^7.4.3 (bblanchon)
-* [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) ^3.11.0 (ESP32Async)
-    * [AsyncTCP](https://github.com/ESP32Async/AsyncTCP) ^3.4.10 (ESP32Async)
+* [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) ^3.12.1 (ESP32Async)
+    * [AsyncTCP](https://github.com/ESP32Async/AsyncTCP) ^3.6.1 (ESP32Async)
 
 ### ESP8266
 * [ArduinoJson](https://github.com/bblanchon/ArduinoJson) ^7.4.3 (bblanchon)

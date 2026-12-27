@@ -33,13 +33,13 @@
       {
         "owner": "ESP32Async",
         "name": "ESPAsyncWebServer",
-        "version": "^3.11.0",
+        "version": "^3.12.1",
         "platforms": ["espressif32"]
       },
       {
         "owner": "ESP32Async",
         "name": "AsyncTCP",
-        "version": "^3.4.10",
+        "version": "^3.6.1",
         "platforms": ["espressif32"]
       },
       {
