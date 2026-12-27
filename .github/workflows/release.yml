@@ -40,16 +40,21 @@ jobs:
           pattern: firmware-*
           merge-multiple: true
           path: firmware
-      - run: |
-          test "$(find firmware -name '*.bin' | wc -l)" -eq 4
-          sha256sum firmware/*.bin > SHA256SUMS
-          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Prüfsummen mit den Dateinamen der GitHub-Downloads erstellen
+        working-directory: firmware
+        shell: bash
+        run: |
+          files=(*.bin)
+          test "${#files[@]}" -eq 4
+          sha256sum "${files[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - run: cat notes.md >> "$GITHUB_STEP_SUMMARY"
       - if: inputs.target == 'GitHub'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$GITHUB_SHA"
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --notes-file notes.md firmware/*.bin SHA256SUMS
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --notes-file notes.md firmware/*.bin firmware/SHA256SUMS
       - if: inputs.target == 'PlatformIO'
         env:
           GH_TOKEN: ${{ github.token }}
