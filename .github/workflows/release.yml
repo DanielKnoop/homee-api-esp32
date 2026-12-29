@@ -30,40 +30,31 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
     steps:
+      # PlatformIO erhält genau den Stand des GitHub-Releases, nicht master.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.target == 'PlatformIO' && format('refs/tags/v{0}', inputs.version) || github.sha }}
           persist-credentials: false
       - run: python3 tools/release.py "$VERSION" --verify | tee notes.md
         shell: bash
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: firmware-*
-          merge-multiple: true
-          path: firmware
-      - name: Prüfsummen mit den Dateinamen der GitHub-Downloads erstellen
-        working-directory: firmware
-        shell: bash
+      - name: Bibliothekspaket prüfen
         run: |
-          files=(*.bin)
-          test "${#files[@]}" -eq 4
-          sha256sum "${files[@]}" > SHA256SUMS
-          sha256sum --check SHA256SUMS
+          python3 -m pip install platformio==6.2.0
+          mkdir package
+          cp -R src library.json library.properties LICENSE README.md CHANGELOG.md package/
+          pio pkg pack package --output package.tar.gz
+          tar -tzf package.tar.gz
       - run: cat notes.md >> "$GITHUB_STEP_SUMMARY"
       - if: inputs.target == 'GitHub'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$GITHUB_SHA"
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --notes-file notes.md firmware/*.bin firmware/SHA256SUMS
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --notes-file notes.md
       - if: inputs.target == 'PlatformIO'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "v$VERSION"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
-          python3 -m pip install platformio==6.2.0
-          mkdir package
-          cp -R src library.json library.properties LICENSE README.md CHANGELOG.md package/
+        run: test "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = "false"
       - if: inputs.target == 'PlatformIO'
         env:
           PLATFORMIO_AUTH_TOKEN: ${{ secrets.PLATFORMIO_AUTH_TOKEN }}
