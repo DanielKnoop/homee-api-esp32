@@ -183,8 +183,10 @@ Für Nachkommastellen gilt weiterhin die Genauigkeit von ArduinoJson.
    aktualisiert. Ohne vorbereiteten Unreleased-Abschnitt dienen die Commits
    seit dem letzten Tag als Entwurf. Änderungen prüfen und per PR übernehmen.
 2. Auf `master` im Workflow **Release freigeben** die vorbereitete Version
-   eingeben. Die Vorschau baut und testet den Stand erneut. Das Ziel
-   **GitHub** erstellt nach erfolgreicher Prüfung Tag und Release mit
-   Firmware und Prüfsummen. Die Binärdateien sind Beispiele mit Platzhaltern.
-3. **PlatformIO** separat für denselben GitHub-Release-Commit starten.
-   Das Repository-Secret `PLATFORMIO_AUTH_TOKEN` muss dafür eingerichtet sein.
+   eingeben. Die Vorschau baut und testet den Stand erneut und prüft, ob sich
+   das Bibliothekspaket packen lässt. Das Ziel **GitHub** erstellt danach Tag
+   und Release mit den Notizen aus dem Changelog.
+3. Denselben Workflow mit dem Ziel **PlatformIO** starten. Er veröffentlicht
+   den Stand des Tags in der PlatformIO Registry, auch wenn `master` schon
+   weiter ist. Das Repository-Secret `PLATFORMIO_AUTH_TOKEN` muss dafür
+   eingerichtet sein. Den Token zeigt `pio account token` nach der Anmeldung.
