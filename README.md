@@ -4,6 +4,18 @@ Hierdurch ist es möglich, Sensoren und Aktoren auf Basis eines ESP32 und ESP826
 
 Ein Beispiel ist hier verfügbar: https://github.com/DanielKnoop/homee-co2-sensor
 
+## Installation
+Mit PlatformIO die Library in der `platformio.ini` eintragen:
+
+```ini
+lib_deps =
+	danielknoop/homee-api-esp32@^0.4.1
+```
+
+Die passenden [Abhängigkeiten](#abhängigkeiten) für ESP32 und ESP8266 installiert
+PlatformIO automatisch.
+
+## Verwendung
 Die API gliedert sich im Kern in drei Teile.
 Das API Objekt selbst, Nodes und Attributes.
 
