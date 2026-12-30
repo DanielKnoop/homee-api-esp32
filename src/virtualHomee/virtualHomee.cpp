@@ -1,6 +1,10 @@
 #include "virtualHomee.hpp"
 #include "virtualHomee/nodeJson.hpp"
 
+#if defined(ESP32)
+#include <esp_heap_caps.h>
+#endif
+
 namespace {
     class SharedBufferPrint : public Print {
         std::vector<uint8_t>& _buf;
@@ -24,7 +28,8 @@ namespace {
 #if defined(ESP8266)
         return ESP.getMaxFreeBlockSize();
 #else
-        return ESP.getMaxAllocHeap();
+        // ESP.getMaxAllocHeap() würde vorhandenes PSRAM nicht mitzählen.
+        return heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
 #endif
     }
 
