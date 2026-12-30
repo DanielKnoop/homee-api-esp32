@@ -373,6 +373,9 @@ void virtualHomee::startDiscoveryService()
     // Antwort auf eine Suchanfrage, leer bei einer fremden homee-ID.
     auto answer = [this](const String& message) -> String
     {
+        // AsyncUDP::close() gibt den Port auf dem ESP32 nicht frei und
+        // liefert deshalb auch nach stop() noch Pakete.
+        if (!this->running) return String();
 #ifdef DEBUG_VIRTUAL_HOMEE
         Serial.print("UDP Message received: ");
         Serial.println(message);
