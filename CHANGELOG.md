@@ -6,6 +6,14 @@ die Versionierung an [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Fixed
+- Bei vielen Attributen konnte `GET:nodes` fehlerhaftes JSON liefern oder das Board
+  neu starten. Attribute werden jetzt einzeln serialisiert, und der Speicher wird
+  vorher geprüft. Reicht er nicht, sendet die Library nichts. Das gilt auch für
+  `updateNode()`.
+- Der ESP8266 stürzte nach mehreren Verbindungen oder vielen Schaltbefehlen ab.
+  Mit dem neuen Webserver tritt das im Test nicht mehr auf.
+
 ### Changed
 - Der ESP8266 nutzt jetzt wie der ESP32 `ESP32Async/ESPAsyncWebServer` ab `3.12.1`,
   dazu `ESP32Async/ESPAsyncTCP` ab `2.0.0`. Die bisherigen Pakete von mathieucarbou

@@ -56,7 +56,9 @@ Das Icon eines Nodes leitet homee **nicht** automatisch aus dem Profil ab. Ohne
 n1->setImage(NodeIconTemperature); // entspricht "nodeicon_temperature"
 ```
 
-Die maximale Anzahl an Nodes und Attributen ist maßgeblich vom Arbeitsspeicher des Boards abhängig. Jedes Node und jedes Attribut belegt knapp 500 Byte im Arbeitsspeicher. Es müssen mindestens 2 kB für dynamischen Speicher wie Sendebuffer etc. verfügbar bleiben.
+Die maximale Anzahl an Nodes und Attributen hängt vom Arbeitsspeicher des Boards ab. Ein Attribut belegt dauerhaft rund 150 Byte. Fragt der homee alle Nodes ab, kommen für den Sendepuffer etwa 290 Byte je Attribut hinzu, und zwar als zusammenhängender Block. Auf einem NodeMCU (ESP8266) waren mit einer kleinen Testfirmware 82 Attribute möglich, 92 nicht mehr. Mit eigenem Code, langen Namen oder mehreren verbundenen homees sind es weniger.
+
+Reicht der Speicher nicht, beantwortet die Library die Abfrage nicht. Mit `-DDEBUG_VIRTUAL_HOMEE` erscheint dann ein Hinweis im seriellen Monitor.
 
 Im loop bekommen die Attribute dann ihre Werte. Es empfiehlt sich daher, die Nodes im globalen Bereich zu speichern.
 
@@ -162,6 +164,7 @@ pio run
 Der RGB-Test vergleicht jeden der 16.777.216 Werte als Dezimaltext.
 Die Host-Tests prüfen die JSON-Nutzdaten von Nodes und Attribut-Updates
 sowie die UDP-Suche des ESP8266 mit einem nachgebildeten lwIP.
+Sie prüfen auch, dass bei Speichermangel kein unvollständiges JSON entsteht.
 Die Netzwerkverbindung und das Verhalten eines physischen Hubs sind davon
 ausgenommen. Den ArduinoJson-Schwellwert für Exponentialnotation bei 1e7
 belassen. Ganzzahlen werden vor der Serialisierung als Integer gespeichert.

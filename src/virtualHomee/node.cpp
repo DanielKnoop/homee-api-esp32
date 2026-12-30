@@ -57,7 +57,7 @@ nodeAttributes* node::AddAttributes(nodeAttributes* attribute)
     return attribute;
 }
 
-void node::AddJSONObject(JsonObject jsonObject)
+void node::AddJSONProperties(JsonObject jsonObject)
 {
     jsonObject["id"] = this->id;
     jsonObject["name"] = this->name;
@@ -77,6 +77,11 @@ void node::AddJSONObject(JsonObject jsonObject)
     jsonObject["phonetic_name"] = this->phonetic_name;
     jsonObject["owner"] = this->owner;
     jsonObject["security"] = this->security;
+}
+
+void node::AddJSONObject(JsonObject jsonObject)
+{
+    this->AddJSONProperties(jsonObject);
     JsonArray attributes = jsonObject["attributes"].to<JsonArray>();
     for(int i = 0; i < this->GetNumberOfAttributes(); i++)
     {

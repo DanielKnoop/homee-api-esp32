@@ -35,6 +35,8 @@ class node
         nodeAttributes* AddAttributes(nodeAttributes* attributes);
         void AddJSONArrayElement(JsonArray jsonArray);
         void AddJSONObject(JsonObject jsonObject);
+        // Wie AddJSONObject, aber ohne die Attribute.
+        void AddJSONProperties(JsonObject jsonObject);
         uint8_t GetNumberOfAttributes();
         nodeAttributes* GetAttribute(uint8_t n);
         size_t size();
