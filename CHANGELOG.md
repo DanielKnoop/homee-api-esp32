@@ -17,6 +17,14 @@ die Versionierung an [SemVer](https://semver.org/lang/de/).
   `updateNode()`.
 - Der ESP8266 stürzte nach mehreren Verbindungen oder vielen Schaltbefehlen ab.
   Mit dem neuen Webserver tritt das im Test nicht mehr auf.
+- Auf dem ESP32 war die voreingestellte homee-ID `000000000000`, wenn das Objekt vor
+  dem WLAN-Start angelegt wurde, also auch bei einem globalen `virtualHomee vhih;`
+  und bei LAN. Jetzt ist es die WLAN-MAC-Adresse des Boards. **Wer mit der alten ID
+  gekoppelt hat, setzt sie mit `virtualHomee vhih("000000000000");` fest oder
+  koppelt neu.**
+- Das Löschen eines `virtualHomee`-Objekts führte zum Absturz. Nach dem Löschen kann
+  der Port noch rund zwei Minuten belegt sein. Für eine Pause deshalb `stop()` und
+  `start()` verwenden.
 
 ### Changed
 - Der ESP8266 nutzt jetzt wie der ESP32 `ESP32Async/ESPAsyncWebServer` ab `3.12.1`,

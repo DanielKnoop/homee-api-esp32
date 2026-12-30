@@ -3,6 +3,7 @@
 
 #if defined(ESP32)
 #include <esp_heap_caps.h>
+#include <esp_mac.h>
 #endif
 
 namespace {
@@ -477,11 +478,23 @@ virtualHomee::virtualHomee(const String& _homeeId)
 
 virtualHomee::virtualHomee()
     : server(7681),
-      ws("/connection")
+      ws(*new AsyncWebSocket("/connection"))
 {
     _txBuf.reserve(512);
 
     String mac = WiFi.macAddress();
+#if defined(ESP32)
+    // Ohne gestartetes WLAN, etwa bei LAN, liefert WiFi nur Nullen.
+    if (mac == "00:00:00:00:00:00")
+    {
+        uint8_t raw[6] = {0};
+        esp_read_mac(raw, ESP_MAC_WIFI_STA);
+        char text[13];
+        snprintf(text, sizeof(text), "%02X%02X%02X%02X%02X%02X",
+                 raw[0], raw[1], raw[2], raw[3], raw[4], raw[5]);
+        mac = text;
+    }
+#endif
     mac.replace(":", "");
     this->homeeId = mac;
     this->version = "2.42.3+8567dd34";
@@ -494,6 +507,7 @@ virtualHomee::virtualHomee()
 
 virtualHomee::~virtualHomee()
 {
+    this->running = false;
     ws.closeAll();
 #if defined(ESP32)
     if (_mutex) vSemaphoreDelete(_mutex);
