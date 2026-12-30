@@ -359,30 +359,46 @@ void virtualHomee::stop()
 
 void virtualHomee::startDiscoveryService()
 {
-    if (udp.listen(15263))
+    // Antwort auf eine Suchanfrage, leer bei einer fremden homee-ID.
+    auto answer = [this](const String& message) -> String
     {
 #ifdef DEBUG_VIRTUAL_HOMEE
-        Serial.print("UDP Listening on IP: ");
-        Serial.println(WiFi.localIP());
+        Serial.print("UDP Message received: ");
+        Serial.println(message);
 #endif
-        udp.onPacket([this](AsyncUDPPacket packet)
+        if (!message.equalsIgnoreCase(this->getHomeeId())) return String();
+        return "initialized:" + this->getHomeeId() + ":" + this->getHomeeId() + ":homee";
+    };
+
+#if defined(ESP32)
+    const bool listening = udp.listen(15263);
+    if (listening)
+    {
+        udp.onPacket([answer](AsyncUDPPacket packet)
         {
             char msgBuf[packet.length() + 1];
             memcpy(msgBuf, packet.data(), packet.length());
             msgBuf[packet.length()] = '\0';
-            String message(msgBuf);
-#ifdef DEBUG_VIRTUAL_HOMEE
-            Serial.print("UDP Message reveived: ");
-            Serial.println(message);
-#endif
-
-            if (message.equalsIgnoreCase(this->getHomeeId()))
+            const String reply = answer(String(msgBuf));
+            if (reply.length() > 0)
             {
-                String reply = "initialized:" + this->getHomeeId() + ":" + this->getHomeeId() + ":homee";
                 packet.write((const uint8_t*)reply.c_str(), reply.length());
             }
         });
     }
+#else
+    const bool listening = udp.listen(15263, answer);
+#endif
+
+#ifdef DEBUG_VIRTUAL_HOMEE
+    if (listening)
+    {
+        Serial.print("UDP Listening on IP: ");
+        Serial.println(WiFi.localIP());
+    }
+#else
+    (void)listening;
+#endif
 }
 
 void virtualHomee::stopDiscoveryService()

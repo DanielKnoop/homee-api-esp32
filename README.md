@@ -109,16 +109,14 @@ Um den Sensor zum homee hinzuzufügen sucht man in der homee-app unter Geräte h
 ## Abhängigkeiten
 Die Library ist für ESP8266 und ESP32 Boards ausgelegt.
 
-### ESP32
 * [ArduinoJson](https://github.com/bblanchon/ArduinoJson) ^7.4.3 (bblanchon)
 * [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) ^3.12.1 (ESP32Async)
-    * [AsyncTCP](https://github.com/ESP32Async/AsyncTCP) ^3.6.1 (ESP32Async)
+    * ESP32: [AsyncTCP](https://github.com/ESP32Async/AsyncTCP) ^3.6.1 (ESP32Async)
+    * ESP8266: [ESPAsyncTCP](https://github.com/ESP32Async/ESPAsyncTCP) ^2.0.0 (ESP32Async)
 
-### ESP8266
-* [ArduinoJson](https://github.com/bblanchon/ArduinoJson) ^7.4.3 (bblanchon)
-* [ESPAsyncWebServer](https://github.com/mathieucarbou/ESPAsyncWebServer) ^3.6.0 (mathieucarbou)
-    * [ESPAsyncTCP-esphome](https://github.com/esphome/ESPAsyncTCP) ^2.0.0 (esphome)
-* [ESPAsyncUDP](https://github.com/me-no-dev/ESPAsyncUDP) (me-no-dev)
+ESPAsyncTCP ist archiviert, wird vom aktuellen ESPAsyncWebServer für den ESP8266
+aber weiterhin vorausgesetzt. Die Suche per UDP nutzt den jeweiligen Arduino-Core
+und braucht keine weitere Bibliothek.
 
 ## Konstanten
 
@@ -162,7 +160,8 @@ pio run
 ```
 
 Der RGB-Test vergleicht jeden der 16.777.216 Werte als Dezimaltext.
-Die Host-Tests prüfen die JSON-Nutzdaten von Nodes und Attribut-Updates.
+Die Host-Tests prüfen die JSON-Nutzdaten von Nodes und Attribut-Updates
+sowie die UDP-Suche des ESP8266 mit einem nachgebildeten lwIP.
 Die Netzwerkverbindung und das Verhalten eines physischen Hubs sind davon
 ausgenommen. Den ArduinoJson-Schwellwert für Exponentialnotation bei 1e7
 belassen. Ganzzahlen werden vor der Serialisierung als Integer gespeichert.

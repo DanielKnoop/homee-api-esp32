@@ -20,7 +20,7 @@
 #elif defined(ESP8266)
 #include <ESP8266WiFi.h>
 #include <ESPAsyncTCP.h>
-#include <ESPAsyncUDP.h>
+#include "virtualHomee/discoveryUdp.hpp"
 #endif
 
 #include <Arduino.h>
@@ -53,7 +53,11 @@ private:
 
     AsyncWebServer server;
     AsyncWebSocket ws;
+#if defined(ESP32)
     AsyncUDP udp;
+#else
+    DiscoveryUdp udp;
+#endif
 
     nodes nds;
     bool firstStart = true;

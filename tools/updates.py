@@ -163,11 +163,10 @@ def dependencies(get):
                 raise ValueError(f"Manifest prüfen: {package}")
         dep["version"] = new
         ini = ini.replace(spec + "\n", package + "@" + new + "\n")
-        repo = "esphome/ESPAsyncTCP" if name == "ESPAsyncTCP-esphome" else package
-        marker = f"](https://github.com/{repo})" + (" " + old if old else "")
+        marker = f"](https://github.com/{package})" + (" " + old if old else "")
         if marker not in docs:
             raise ValueError(f"README prüfen: {package}")
-        docs = docs.replace(marker, f"](https://github.com/{repo}) {new}")
+        docs = docs.replace(marker, f"](https://github.com/{package}) {new}")
     if json.loads(raw) != data:
         raw = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     return {manifest: raw, config: ini, readme: docs}
