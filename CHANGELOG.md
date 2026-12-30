@@ -6,6 +6,10 @@ die Versionierung an [SemVer](https://semver.org/lang/de/).
 
 ## [0.6.0] — 2026-12-30
 
+### Added
+- Beispiel-Sketch `Basic` für die Arduino IDE.
+- `library.properties` nennt die Abhängigkeiten für den Arduino-Bibliotheksverwalter.
+
 ### Changed
 - `GET:nodes` wird jetzt in kleinen Stücken erzeugt und gesendet. Der Sendepuffer
   wächst nicht mehr mit der Anzahl der Attribute, deshalb passen deutlich mehr auf

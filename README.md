@@ -40,7 +40,8 @@ Es gibt ältere Libraries mit fast gleichem Namen, etwa `ESPAsyncWebServer` und 
 ohne Leerzeichen. Entscheidend ist der Autor ESP32Async. Die Mindestversionen stehen unter
 [Abhängigkeiten](#abhängigkeiten).
 
-Im Sketch die Library mit `#include <virtualHomee.h>` einbinden. Der Code unter
+Im Sketch die Library mit `#include <virtualHomee.h>` einbinden. Ein fertiges Beispiel liegt unter
+**Datei → Beispiele → homee-api-esp32 → Basic**. Der Code unter
 [Verwendung](#verwendung) gilt unverändert.
 
 ## Verwendung
