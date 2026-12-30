@@ -27,7 +27,7 @@ class node
         uint8_t security = 0;
         std::vector<nodeAttributes*> attributes;
 
-        uint8_t calculateNextInstance(uint16_t _type);
+        uint16_t calculateNextInstance(uint16_t _type);
         uint32_t getTimestamp();
     public:
         node(uint32_t id, uint32_t profile, const String& name);
@@ -37,8 +37,8 @@ class node
         void AddJSONObject(JsonObject jsonObject);
         // Wie AddJSONObject, aber ohne die Attribute.
         void AddJSONProperties(JsonObject jsonObject);
-        uint8_t GetNumberOfAttributes();
-        nodeAttributes* GetAttribute(uint8_t n);
+        uint16_t GetNumberOfAttributes();
+        nodeAttributes* GetAttribute(uint16_t n);
         size_t size();
         void setImage(const String& _image);
         String getImage();

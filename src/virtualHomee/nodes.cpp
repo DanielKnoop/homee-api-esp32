@@ -3,7 +3,7 @@
 size_t nodes::size()
 {
     size_t s = 0;
-    for(uint8_t i = 0; i < this->GetNumberOfNodes(); i++)
+    for(uint16_t i = 0; i < this->GetNumberOfNodes(); i++)
     {
         s += this->GetNode(i)->size();
     }
@@ -24,7 +24,7 @@ void nodes::GetJSONArray(JsonArray jsonDocument)
     }    
 }
 
-node* nodes::GetNode(uint8_t n)
+node* nodes::GetNode(uint16_t n)
 {
     if (n < this->GetNumberOfNodes())
     {
@@ -48,7 +48,7 @@ node* nodes::GetNodeById(int32_t nodeId)
     return nullptr;
 }
 
-uint8_t nodes::GetNumberOfNodes() 
+uint16_t nodes::GetNumberOfNodes()
 {
     return this->n.size();
 }

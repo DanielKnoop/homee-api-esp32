@@ -26,6 +26,7 @@
 #include <Arduino.h>
 #include <ESPAsyncWebServer.h>
 #include <AsyncWebSocket.h>
+#include <memory>
 #include <time.h>
 #include <vector>
 
@@ -43,6 +44,7 @@
 
 #include "ArduinoJson.h"
 #include "virtualHomee/nodes.hpp"
+#include "virtualHomee/nodeStream.hpp"
 
 class virtualHomee
 {
@@ -63,24 +65,65 @@ private:
     bool firstStart = true;
     bool running = false;  // Zwischen start() und stop() wahr.
 
+    // Nodes, die der Reihe nach an einen Client gehen. Solange es dieses Objekt
+    // gibt, warten andere Nachrichten an ihn, weil sie sonst zwischen die
+    // Fragmente gerieten.
+    struct Transfer
+    {
+        struct Job
+        {
+            bool allNodes;
+            int32_t nodeId;
+        };
+        std::vector<Job> jobs;
+        std::unique_ptr<NodeSender> sender;            // läuft gerade
+        std::vector<AsyncWebSocketSharedBuffer> waiting;
+        std::vector<uint32_t> changedAttributes;       // nur der letzte Stand wird gesendet
+        bool flushed = true;                           // seit dem letzten Job alles Wartende gesendet
+        uint32_t starvedSince = 0;                     // 0: Speicher reicht
+    };
+    struct Connection
+    {
+        uint32_t id;
+        AsyncWebSocketClient* client;
+        std::unique_ptr<Transfer> transfer;
+    };
+
     // Reusable TX buffer — protected by _mutex on ESP32.
     // Eliminates per-message heap allocation in the hot path.
 #if defined(ESP32)
+    // _mutex schützt die Nodes, _txBuf und die Reihenfolge beim Senden.
+    // _clientsMutex schützt connections und hält deren Clients am Leben. Es wird
+    // immer nach _mutex genommen. Wer es hält, darf keine Funktion aufrufen, die
+    // einen Client trennen kann, denn clientDisconnected() braucht es ebenfalls.
     SemaphoreHandle_t _mutex = xSemaphoreCreateMutex();
-    SemaphoreHandle_t _clientsMutex = xSemaphoreCreateMutex();  // schützt clientIds
+    SemaphoreHandle_t _clientsMutex = xSemaphoreCreateMutex();
     std::atomic<size_t> numberOfWSClients{0};
+    std::atomic<int> _waitingCalls{0};  // Aufrufe, die auf _mutex warten
 #else
     size_t numberOfWSClients = 0;
 #endif
     std::vector<uint8_t> _txBuf;
-    std::vector<uint32_t> clientIds;
+    std::vector<Connection> connections;
 
     void getSettings(JsonObject jsonDoc);
     void startDiscoveryService();
     void stopDiscoveryService();
     String getUrlParameterValue(const String& url,const String& parameterName);
     void sendWSMessage(JsonDocument& doc, AsyncWebSocketClient *client);
-    void clientConnected(uint32_t id);
+    bool writeAttributeMessage(nodeAttributes* attribute);
+    void sendToAll(const AsyncWebSocketSharedBuffer& message, uint32_t attributeId);
+    void sendToClient(uint32_t id, const AsyncWebSocketSharedBuffer& message, uint32_t attributeId);
+    void requestNodes(uint32_t id, Transfer::Job job);
+    void continueTransfer(uint32_t id);
+    bool prepareNext(uint32_t id, AsyncWebSocketSharedBuffer& message, uint32_t& attributeId, bool& giveUp);
+    static bool starvedTooLong(Transfer& transfer);
+    Connection* findConnection(uint32_t id);
+    std::vector<uint32_t> getClientIds();
+    bool transferRunning();
+    void lockForCall();
+    void letCallsPass();
+    void clientConnected(AsyncWebSocketClient* client);
     void clientDisconnected(uint32_t id);
     void closeClients(uint16_t code = 0, const char* message = nullptr);
     void initializeWebServer();

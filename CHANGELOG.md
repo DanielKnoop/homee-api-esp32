@@ -4,6 +4,32 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 die Versionierung an [SemVer](https://semver.org/lang/de/).
 
+## [0.6.0] — 2026-12-30
+
+### Added
+- Beispiel-Sketch `Basic` für die Arduino IDE.
+- `library.properties` nennt die Abhängigkeiten für den Arduino-Bibliotheksverwalter.
+
+### Changed
+- `GET:nodes` wird jetzt in kleinen Stücken erzeugt und gesendet. Der Sendepuffer
+  wächst nicht mehr mit der Anzahl der Attribute, deshalb passen deutlich mehr auf
+  ein Board. `updateNode()` nutzt denselben Weg, wenn der Speicher für die ganze
+  Nachricht nicht reicht. Updates, die währenddessen anfallen, folgen danach.
+- Fehlt beim Senden der Nodes zehn Sekunden lang Speicher, trennt die Library die
+  Verbindung mit dem Code 1011. Bisher blieb die Anfrage ohne Antwort.
+- Reicht der Speicher für ein Attribut-Update nicht, startet das Board nicht mehr neu.
+  Die Library sendet später den letzten Stand.
+- `GetNumberOfAttributes()`, `GetNumberOfNodes()` und die Instanz eines Attributs
+  haben jetzt 16 statt 8 Bit.
+
+### Fixed
+- Ab dem 102. Attribut eines Nodes überschnitten sich die automatisch vergebenen IDs
+  mit denen des nächsten Nodes, und Schaltbefehle konnten das falsche Attribut
+  treffen. Diese Attribute bekommen jetzt IDs ab 2^30. Die ersten 101 IDs je Node
+  bleiben gleich.
+- Mit 256 Attributen in einem Node oder 256 Nodes lief der Zähler über, und sie
+  fehlten in der Antwort.
+
 ## [0.5.0] — 2026-12-30
 
 ### Fixed

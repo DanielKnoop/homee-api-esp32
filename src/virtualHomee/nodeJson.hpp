@@ -84,39 +84,40 @@ void writeText(Output& out, const char* text)
 
 // Alle Funktionen liefern false, wenn der Speicher nicht gereicht hat.
 // allocator ist nur für Tests gedacht.
+// Schreibt den Node bis zum Anfang der Attributliste.
 template <typename Output>
-bool writeNode(node& source, Output& out,
-               ArduinoJson::Allocator* allocator = ArduinoJson::detail::DefaultAllocator::instance())
+bool writeNodeStart(node& source, Output& out,
+                    ArduinoJson::Allocator* allocator = ArduinoJson::detail::DefaultAllocator::instance())
 {
-    {
-        JsonDocument doc(allocator);
-        source.AddJSONProperties(doc.to<JsonObject>());
-        if (doc.overflowed()) return false;
-        WithoutLast<Output> open(out);
-        serializeJson(doc, open);
-    }
+    JsonDocument doc(allocator);
+    source.AddJSONProperties(doc.to<JsonObject>());
+    if (doc.overflowed()) return false;
+    WithoutLast<Output> open(out);
+    serializeJson(doc, open);
     writeText(out, ",\"attributes\":[");
-    for (uint8_t i = 0; i < source.GetNumberOfAttributes(); i++)
-    {
-        if (i > 0) writeText(out, ",");
-        JsonDocument doc(allocator);
-        source.GetAttribute(i)->GetJSONObject(doc.to<JsonObject>());
-        if (doc.overflowed()) return false;
-        serializeJson(doc, out);
-    }
-    writeText(out, "]}");
     return true;
 }
 
 template <typename Output>
-bool writeNodes(nodes& source, Output& out,
-                ArduinoJson::Allocator* allocator = ArduinoJson::detail::DefaultAllocator::instance())
+bool writeAttribute(nodeAttributes& source, Output& out,
+                    ArduinoJson::Allocator* allocator = ArduinoJson::detail::DefaultAllocator::instance())
 {
-    writeText(out, "{\"nodes\":[");
-    for (uint8_t i = 0; i < source.GetNumberOfNodes(); i++)
+    JsonDocument doc(allocator);
+    source.GetJSONObject(doc.to<JsonObject>());
+    if (doc.overflowed()) return false;
+    serializeJson(doc, out);
+    return true;
+}
+
+template <typename Output>
+bool writeNode(node& source, Output& out,
+               ArduinoJson::Allocator* allocator = ArduinoJson::detail::DefaultAllocator::instance())
+{
+    if (!writeNodeStart(source, out, allocator)) return false;
+    for (uint16_t i = 0; i < source.GetNumberOfAttributes(); i++)
     {
         if (i > 0) writeText(out, ",");
-        if (!writeNode(*source.GetNode(i), out, allocator)) return false;
+        if (!writeAttribute(*source.GetAttribute(i), out, allocator)) return false;
     }
     writeText(out, "]}");
     return true;

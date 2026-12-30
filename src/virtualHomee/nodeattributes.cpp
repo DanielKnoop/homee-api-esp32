@@ -111,7 +111,7 @@ void nodeAttributes::setUnit(const String& _unit)
     this->unit = _unit;
 }
 
-void nodeAttributes::setInstance(uint8_t _instance)
+void nodeAttributes::setInstance(uint16_t _instance)
 {
     this->instance = _instance;
 }
