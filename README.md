@@ -18,27 +18,16 @@ Die passenden [Abhängigkeiten](#abhängigkeiten) für ESP32 und ESP8266 install
 PlatformIO automatisch.
 
 ### Arduino IDE
-Die Library steht nicht im Bibliotheksverwalter und wird als ZIP installiert:
-
 1. Im Boardverwalter **esp32** von Espressif (Version 3.x oder 4.x) oder **esp8266** installieren. Dafür
    in den Einstellungen die passende zusätzliche Boardverwalter-URL eintragen:
    - ESP32: `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
    - ESP8266: `https://arduino.esp8266.com/stable/package_esp8266com_index.json`
-2. Beim gewünschten [Release](https://github.com/DanielKnoop/homee-api-esp32/releases)
-   **Source code (zip)** herunterladen und über **Sketch → Bibliothek einbinden →
-   .ZIP-Bibliothek hinzufügen** installieren.
-3. Die Abhängigkeiten im Bibliotheksverwalter selbst installieren:
+2. Im Bibliotheksverwalter nach **homee-api-esp32** suchen und die Library installieren.
+   Die Rückfrage zu den [Abhängigkeiten](#abhängigkeiten) mit **Alle installieren**
+   bestätigen.
 
-   | Name im Bibliotheksverwalter | Autor | ESP32 | ESP8266 |
-   |---|---|---|---|
-   | ArduinoJson (Version 7) | Benoit Blanchon | ja | ja |
-   | ESP Async WebServer | ESP32Async | ja | ja |
-   | Async TCP | ESP32Async | ja | – |
-   | ESP Async TCP | ESP32Async | – | ja |
-
-Es gibt ältere Libraries mit fast gleichem Namen, etwa `ESPAsyncWebServer` und `AsyncTCP`
-ohne Leerzeichen. Entscheidend ist der Autor ESP32Async. Die Mindestversionen stehen unter
-[Abhängigkeiten](#abhängigkeiten).
+Wer die Abhängigkeiten selbst installiert, achtet auf den Autor ESP32Async. Es gibt ältere
+Libraries mit fast gleichem Namen, etwa `ESPAsyncWebServer` und `AsyncTCP` ohne Leerzeichen.
 
 Im Sketch die Library mit `#include <virtualHomee.h>` einbinden. Ein fertiges Beispiel liegt unter
 **Datei → Beispiele → homee-api-esp32 → Basic**. Der Code unter
@@ -247,3 +236,5 @@ Für Nachkommastellen gilt weiterhin die Genauigkeit von ArduinoJson.
    den Stand des Tags in der PlatformIO Registry, auch wenn `main` schon
    weiter ist. Das Repository-Secret `PLATFORMIO_AUTH_TOKEN` muss dafür
    eingerichtet sein. Den Token zeigt `pio account token` nach der Anmeldung.
+4. Der Arduino-Bibliotheksverwalter übernimmt neue Tags von selbst. Haben sich
+   Abhängigkeiten geändert, vorher auch `depends` in `library.properties` anpassen.
