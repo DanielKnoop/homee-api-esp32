@@ -61,6 +61,7 @@ private:
 
     nodes nds;
     bool firstStart = true;
+    bool running = false;  // Zwischen start() und stop() wahr.
 
     // Reusable TX buffer — protected by _mutex on ESP32.
     // Eliminates per-message heap allocation in the hot path.

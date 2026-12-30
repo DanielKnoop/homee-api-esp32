@@ -198,9 +198,11 @@ void virtualHomee::handleHttpPostRequest(virtualHomee* context, AsyncWebServerRe
 
 void virtualHomee::initializeWebServer()
 {
-    server.on("/access_token", HTTP_OPTIONS, handleHttpOptionsAccessToken);
-    server.on("/access_token", HTTP_DELETE, [](AsyncWebServerRequest *request) {});
-    server.on("/access_token", HTTP_POST, [this](AsyncWebServerRequest *request){handleHttpPostRequest(this, request);});
+    // Bei gestopptem Dienst antwortet der Server mit 404, siehe stop().
+    auto whileRunning = [this](AsyncWebServerRequest *request) { return this->running; };
+    server.on("/access_token", HTTP_OPTIONS, handleHttpOptionsAccessToken).setFilter(whileRunning);
+    server.on("/access_token", HTTP_DELETE, [](AsyncWebServerRequest *request) {}).setFilter(whileRunning);
+    server.on("/access_token", HTTP_POST, [this](AsyncWebServerRequest *request){handleHttpPostRequest(this, request);}).setFilter(whileRunning);
 }
 void virtualHomee::initializeWebsocketServer()
 {
@@ -343,7 +345,9 @@ void virtualHomee::sendWSMessage(JsonDocument& doc, AsyncWebSocketClient *client
 
 void virtualHomee::start()
 {
-    server.begin();
+    this->running = true;
+    ws.enable(true);
+    server.begin();  // ohne Wirkung, wenn der Server schon läuft
     if(this->firstStart)
     {
         this->firstStart = false;
@@ -353,11 +357,14 @@ void virtualHomee::start()
 
 void virtualHomee::stop()
 {
-    //Disconnect all Clients
+    // Der Server behält seinen Port und weist neue Anfragen nur ab. Nach
+    // server.end() belegen die getrennten Verbindungen den Port noch bis zu
+    // zwei Minuten. Ein erneutes begin() scheitert dann, ohne es zu melden,
+    // und der virtuelle homee bleibt unerreichbar.
+    this->running = false;
+    ws.enable(false);
     ws.closeAll(4444, "DEVICE_DISCONNECT");
     ws.cleanupClients();
-    //Stop Services
-    server.end();
     this->stopDiscoveryService();
 }
 
@@ -366,6 +373,9 @@ void virtualHomee::startDiscoveryService()
     // Antwort auf eine Suchanfrage, leer bei einer fremden homee-ID.
     auto answer = [this](const String& message) -> String
     {
+        // AsyncUDP::close() gibt den Port auf dem ESP32 nicht frei und
+        // liefert deshalb auch nach stop() noch Pakete.
+        if (!this->running) return String();
 #ifdef DEBUG_VIRTUAL_HOMEE
         Serial.print("UDP Message received: ");
         Serial.println(message);

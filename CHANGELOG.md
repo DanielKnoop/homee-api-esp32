@@ -7,6 +7,10 @@ die Versionierung an [SemVer](https://semver.org/lang/de/).
 ## [Unreleased]
 
 ### Fixed
+- Nach `stop()` mit verbundenem homee war der virtuelle homee trotz `start()` nicht
+  mehr erreichbar, etwa nach einem WLAN-Ausfall. Der Server behält jetzt seinen
+  Port und beantwortet Anfragen im gestoppten Zustand mit 404.
+- Der ESP32 beantwortete die homee-Suche auch nach `stop()` noch.
 - Bei vielen Attributen konnte `GET:nodes` fehlerhaftes JSON liefern oder das Board
   neu starten. Attribute werden jetzt einzeln serialisiert, und der Speicher wird
   vorher geprüft. Reicht er nicht, sendet die Library nichts. Das gilt auch für
