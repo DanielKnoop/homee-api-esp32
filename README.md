@@ -11,7 +11,7 @@ Die Library in der `platformio.ini` eintragen:
 
 ```ini
 lib_deps =
-	danielknoop/homee-api-esp32@^0.5.0
+	danielknoop/homee-api-esp32@^0.6.0
 ```
 
 Die passenden [Abhängigkeiten](#abhängigkeiten) für ESP32 und ESP8266 installiert

@@ -4,7 +4,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 die Versionierung an [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [0.6.0] — 2026-12-30
 
 ### Changed
 - `GET:nodes` wird jetzt in kleinen Stücken erzeugt und gesendet. Der Sendepuffer
