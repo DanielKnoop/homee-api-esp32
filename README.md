@@ -5,7 +5,9 @@ Hierdurch ist es möglich, Sensoren und Aktoren auf Basis eines ESP32 und ESP826
 Ein Beispiel ist hier verfügbar: https://github.com/DanielKnoop/homee-co2-sensor
 
 ## Installation
-Mit PlatformIO die Library in der `platformio.ini` eintragen:
+
+### PlatformIO
+Die Library in der `platformio.ini` eintragen:
 
 ```ini
 lib_deps =
@@ -14,6 +16,32 @@ lib_deps =
 
 Die passenden [Abhängigkeiten](#abhängigkeiten) für ESP32 und ESP8266 installiert
 PlatformIO automatisch.
+
+### Arduino IDE
+Die Library steht nicht im Bibliotheksverwalter und wird als ZIP installiert:
+
+1. Im Boardverwalter **esp32** von Espressif (Version 3.x oder 4.x) oder **esp8266** installieren. Dafür
+   in den Einstellungen die passende zusätzliche Boardverwalter-URL eintragen:
+   - ESP32: `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+   - ESP8266: `https://arduino.esp8266.com/stable/package_esp8266com_index.json`
+2. Beim gewünschten [Release](https://github.com/DanielKnoop/homee-api-esp32/releases)
+   **Source code (zip)** herunterladen und über **Sketch → Bibliothek einbinden →
+   .ZIP-Bibliothek hinzufügen** installieren.
+3. Die Abhängigkeiten im Bibliotheksverwalter selbst installieren:
+
+   | Name im Bibliotheksverwalter | Autor | ESP32 | ESP8266 |
+   |---|---|---|---|
+   | ArduinoJson (Version 7) | Benoit Blanchon | ja | ja |
+   | ESP Async WebServer | ESP32Async | ja | ja |
+   | Async TCP | ESP32Async | ja | – |
+   | ESP Async TCP | ESP32Async | – | ja |
+
+Es gibt ältere Libraries mit fast gleichem Namen, etwa `ESPAsyncWebServer` und `AsyncTCP`
+ohne Leerzeichen. Entscheidend ist der Autor ESP32Async. Die Mindestversionen stehen unter
+[Abhängigkeiten](#abhängigkeiten).
+
+Im Sketch die Library mit `#include <virtualHomee.h>` einbinden. Der Code unter
+[Verwendung](#verwendung) gilt unverändert.
 
 ## Verwendung
 Die API gliedert sich im Kern in drei Teile.
