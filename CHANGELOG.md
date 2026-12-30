@@ -4,7 +4,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 die Versionierung an [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [0.5.0] — 2026-12-30
 
 ### Fixed
 - Nach `stop()` mit verbundenem homee war der virtuelle homee trotz `start()` nicht
