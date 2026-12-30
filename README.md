@@ -194,11 +194,11 @@ Für Nachkommastellen gilt weiterhin die Genauigkeit von ArduinoJson.
    Version aufrufen. Mit `--write` werden beide Manifeste und das Changelog
    aktualisiert. Ohne vorbereiteten Unreleased-Abschnitt dienen die Commits
    seit dem letzten Tag als Entwurf. Änderungen prüfen und per PR übernehmen.
-2. Auf `master` im Workflow **Release freigeben** die vorbereitete Version
+2. Auf `main` im Workflow **Release freigeben** die vorbereitete Version
    eingeben. Die Vorschau baut und testet den Stand erneut und prüft, ob sich
    das Bibliothekspaket packen lässt. Das Ziel **GitHub** erstellt danach Tag
    und Release mit den Notizen aus dem Changelog.
 3. Denselben Workflow mit dem Ziel **PlatformIO** starten. Er veröffentlicht
-   den Stand des Tags in der PlatformIO Registry, auch wenn `master` schon
+   den Stand des Tags in der PlatformIO Registry, auch wenn `main` schon
    weiter ist. Das Repository-Secret `PLATFORMIO_AUTH_TOKEN` muss dafür
    eingerichtet sein. Den Token zeigt `pio account token` nach der Anmeldung.
