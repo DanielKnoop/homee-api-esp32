@@ -22,7 +22,8 @@ die Versionierung an [SemVer](https://semver.org/lang/de/).
   und bei LAN. Jetzt ist es die WLAN-MAC-Adresse des Boards. **Wer mit der alten ID
   gekoppelt hat, setzt sie mit `virtualHomee vhih("000000000000");` fest oder
   koppelt neu.**
-- Das Löschen eines `virtualHomee`-Objekts führte zum Absturz. Nach dem Löschen kann
+- Das Löschen eines `virtualHomee`-Objekts führte zum Absturz. Verbundene Clients werden
+  jetzt vorher getrennt, das dauert bis zu zwei Sekunden. Nach dem Löschen kann
   der Port noch rund zwei Minuten belegt sein. Für eine Pause deshalb `stop()` und
   `start()` verwenden.
 

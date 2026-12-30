@@ -508,7 +508,35 @@ virtualHomee::virtualHomee()
 virtualHomee::~virtualHomee()
 {
     this->running = false;
+    ws.enable(false);
+
+    // Offene TCP-Verbindungen verweisen auf ihren WebSocket-Client. Deshalb erst
+    // löschen, wenn alle Clients getrennt sind.
+    auto waitForClients = [this]()
+    {
+        const uint32_t begin = millis();
+        while (this->numberOfWSClients > 0 && millis() - begin < 1000) delay(10);
+        return this->numberOfWSClients == 0;
+    };
     ws.closeAll();
+    if (!waitForClients())
+    {
+        // Ohne Antwort der Gegenstelle, etwa bei fehlendem WLAN, hart trennen.
+        std::vector<AsyncClient*> connections;
+        for (auto& client : ws.getClients())
+        {
+            if (client.client() != nullptr) connections.push_back(client.client());
+        }
+        for (AsyncClient* connection : connections)
+        {
+#if defined(ESP32)
+            connection->close();
+#else
+            connection->close(true);
+#endif
+        }
+        waitForClients();
+    }
 #if defined(ESP32)
     if (_mutex) vSemaphoreDelete(_mutex);
 #endif
