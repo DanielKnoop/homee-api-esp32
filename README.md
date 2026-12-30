@@ -28,6 +28,17 @@ Zunächst in es notwendig, die homee-Api zu erstellen (den virtualHomee).
 virtualHomee vhih;
 ```
 
+Jeder virtualHomee braucht eine eigene homee-ID. Voreingestellt ist die WLAN-MAC-Adresse
+des Boards, mehrere Boards im selben Netz unterscheiden sich damit von selbst. Eine eigene
+ID lässt sich beim Erstellen oder mit `setHomeeId()` vor `start()` festlegen. Nach dem
+Koppeln sollte sie gleich bleiben.
+
+```cpp
+virtualHomee vhih("KELLER-1");
+```
+
+Pro Board ist nur ein virtualHomee möglich, weil der Port 7681 fest vorgegeben ist.
+
 Diesem virtualHomee müssen Nodes hinzugefügt werden (Vorzugsweise im Bereich Setup).
 
 ```cpp
@@ -56,7 +67,7 @@ Das Icon eines Nodes leitet homee **nicht** automatisch aus dem Profil ab. Ohne
 n1->setImage(NodeIconTemperature); // entspricht "nodeicon_temperature"
 ```
 
-Die maximale Anzahl an Nodes und Attributen hängt vom Arbeitsspeicher des Boards ab. Ein Attribut belegt dauerhaft rund 150 Byte. Fragt der homee alle Nodes ab, kommen für den Sendepuffer etwa 290 Byte je Attribut hinzu, und zwar als zusammenhängender Block. Auf einem NodeMCU (ESP8266) waren mit einer kleinen Testfirmware 82 Attribute möglich, 92 nicht mehr. Mit eigenem Code, langen Namen oder mehreren verbundenen homees sind es weniger.
+Die maximale Anzahl an Nodes und Attributen hängt vom Arbeitsspeicher des Boards ab. Ein Attribut belegt dauerhaft rund 150 Byte. Fragt der homee alle Nodes ab, kommen für den Sendepuffer etwa 290 Byte je Attribut hinzu, und zwar als zusammenhängender Block. Auf einem NodeMCU (ESP8266) waren mit einer kleinen Testfirmware 82 Attribute möglich, 92 nicht mehr. Auf einem ESP32 waren es 302, mit PSRAM 902. Mit eigenem Code, langen Namen oder mehreren verbundenen homees sind es weniger.
 
 Reicht der Speicher nicht, beantwortet die Library die Abfrage nicht. Mit `-DDEBUG_VIRTUAL_HOMEE` erscheint dann ein Hinweis im seriellen Monitor.
 
