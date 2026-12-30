@@ -1,22 +1,37 @@
 #include "node.hpp"
 
+namespace {
+
+// Vergibt die ID des Attributs an Position position. Jeder Node hat 101 IDs,
+// danach beginnen die des nächsten Nodes. Weitere Attribute bekommen deshalb IDs
+// aus einem eigenen Bereich ab 2^30. Die ersten 101 IDs dürfen sich nicht ändern,
+// weil gekoppelte homees sie gespeichert haben. Eindeutig bis Node-ID 16383.
+uint32_t defaultAttributeId(int32_t nodeId, uint16_t position)
+{
+    constexpr uint32_t idsPerNode = 101;
+    if (position < idsPerNode) return position + idsPerNode * nodeId;
+    return 0x40000000UL | ((static_cast<uint32_t>(nodeId) & 0x3FFF) << 16) | position;
+}
+
+} // namespace
+
 size_t node::size()
 {
     size_t s = 325 + this->name.length() + this->phonetic_name.length() 
         + this->image.length() + this->note.length() ;
-    for(uint8_t i = 0; i < this->GetNumberOfAttributes(); i++)
+    for(uint16_t i = 0; i < this->GetNumberOfAttributes(); i++)
     {
         s += this->GetAttribute(i)->size();
     }
     return s;
 }
 
-uint8_t node::GetNumberOfAttributes()
+uint16_t node::GetNumberOfAttributes()
 {
     return this->attributes.size();
 }
 
-nodeAttributes* node::GetAttribute(uint8_t n)
+nodeAttributes* node::GetAttribute(uint16_t n)
 {
     if(n < this->GetNumberOfAttributes())
     {
@@ -32,9 +47,9 @@ node::node(uint32_t id, uint32_t profile, const String& name)
     this->profile = profile;
 }
 
-uint8_t node::calculateNextInstance(uint16_t _type)
+uint16_t node::calculateNextInstance(uint16_t _type)
 {
-    uint8_t occurrence = 0;
+    uint16_t occurrence = 0;
     for (int i = 0; i < this->GetNumberOfAttributes(); i++)
     {
         if(this->GetAttribute(i)->getType() == _type)
@@ -50,7 +65,7 @@ nodeAttributes* node::AddAttributes(nodeAttributes* attribute)
     attribute->setNodeId(this->id);
     if(attribute->getId() == 0)
     {
-        attribute->setId(this->GetNumberOfAttributes() + (100 + 1) * this->id);
+        attribute->setId(defaultAttributeId(this->id, this->GetNumberOfAttributes()));
     }
     attribute->setInstance(this->calculateNextInstance(attribute->getType()));
     this->attributes.push_back(attribute);

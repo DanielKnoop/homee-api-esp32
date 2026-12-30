@@ -1,5 +1,6 @@
 #include "virtualHomee.hpp"
 #include "virtualHomee/nodeJson.hpp"
+#include <algorithm>
 
 #if defined(ESP32)
 #include <esp_heap_caps.h>
@@ -20,6 +21,13 @@ namespace {
             return len;
         }
     };
+
+    // So lange darf der Speicher für das nächste Stück fehlen.
+    constexpr uint32_t starvedTimeout = 10000;
+
+    // So viel muss für ein Attribut-Update frei sein. std::vector und die
+    // WebSocket-Bibliothek lösen bei Speichermangel sonst einen Neustart aus.
+    constexpr size_t updateReserve = 2048;
 
     // Bleibt neben dem Sendepuffer für ArduinoJson, WebSocket und TCP frei.
     constexpr size_t heapReserve = 4096;
@@ -99,7 +107,9 @@ void virtualHomee::getSettings(JsonObject jsonDoc)
 
 void virtualHomee::addNode(node *n)
 {
+    this->lockForCall();
     nds.AddNode(n);
+    VHIH_MUTEX_GIVE(_mutex);
 }
 
 node* virtualHomee::getNodeById(int32_t node_id)
@@ -108,25 +118,60 @@ node* virtualHomee::getNodeById(int32_t node_id)
 }
 
 
+// Nimmt _mutex für Aufrufe aus dem Sketch, siehe letCallsPass().
+void virtualHomee::lockForCall()
+{
+#if defined(ESP32)
+    ++_waitingCalls;
+    VHIH_MUTEX_TAKE(_mutex);
+    --_waitingCalls;
+#endif
+}
+
+// Der TCP-Task hat auf dem ESP32 die höhere Priorität. Beim Senden vieler Nodes
+// nähme er _mutex sofort wieder, und loop() hinge sekundenlang in einem Update.
+void virtualHomee::letCallsPass()
+{
+#if defined(ESP32)
+    if (_waitingCalls > 0) vTaskDelay(1);
+#endif
+}
+
 void virtualHomee::updateAttribute(nodeAttributes *_nodeAttribute)
 {
     ws.cleanupClients();
     if (ws.count() == 0) return;
 
-    VHIH_MUTEX_TAKE(_mutex);
+    this->lockForCall();
+    if (this->writeAttributeMessage(_nodeAttribute))
+    {
+#ifdef DEBUG_VIRTUAL_HOMEE
+        Serial.printf("DEBUG updateAttribute: clients=%u len=%u\n", ws.count(), _txBuf.size());
+        Serial.write(_txBuf.data(), _txBuf.size());
+        Serial.println();
+#endif
+        this->sendToAll(std::make_shared<std::vector<uint8_t>>(_txBuf), _nodeAttribute->getId());
+    }
+    else
+    {
+        this->sendToAll(nullptr, _nodeAttribute->getId());
+    }
+    VHIH_MUTEX_GIVE(_mutex);
+}
+
+// Schreibt die Nachricht in _txBuf. _mutex muss gehalten werden.
+// Liefert false, wenn der Speicher zum Schreiben und Senden nicht reicht.
+bool virtualHomee::writeAttributeMessage(nodeAttributes* attribute)
+{
+    if (largestFreeBlock() < updateReserve) return false;
     JsonDocument doc;
-    _nodeAttribute->GetJSONObject(doc["attribute"].to<JsonObject>());
+    attribute->GetJSONObject(doc["attribute"].to<JsonObject>());
+    if (doc.overflowed()) return false;
     _txBuf.clear();
     _txBuf.reserve(measureJson(doc));
     SharedBufferPrint out(_txBuf);
     serializeJson(doc, out);
-#ifdef DEBUG_VIRTUAL_HOMEE
-    Serial.printf("DEBUG updateAttribute: clients=%u len=%u\n", ws.count(), _txBuf.size());
-    Serial.write(_txBuf.data(), _txBuf.size());
-    Serial.println();
-#endif
-    ws.textAll(_txBuf.data(), _txBuf.size());
-    VHIH_MUTEX_GIVE(_mutex);
+    return true;
 }
 
 void virtualHomee::updateNode(node* _node)
@@ -134,15 +179,24 @@ void virtualHomee::updateNode(node* _node)
     ws.cleanupClients();
     if (ws.count() == 0) return;
 
-    VHIH_MUTEX_TAKE(_mutex);
-    AsyncWebSocketMessageBuffer* message = buildMessage(ws, [_node](auto& out)
+    this->lockForCall();
+    AsyncWebSocketMessageBuffer* message = this->transferRunning() ? nullptr : buildMessage(ws, [_node](auto& out)
     {
         nodeJson::writeText(out, "{\"node\":");
         if (!nodeJson::writeNode(*_node, out)) return false;
         nodeJson::writeText(out, "}");
         return true;
     });
-    if (message != nullptr) ws.textAll(message);  // gibt den Puffer frei
+    if (message != nullptr)
+    {
+        ws.textAll(message);  // gibt den Puffer frei
+    }
+    else
+    {
+        // Zu groß für den Speicher oder ein Client bekommt gerade Nodes: in
+        // Fragmenten senden. Das übernimmt der nächste TCP-Rückruf.
+        for (uint32_t id : this->getClientIds()) this->requestNodes(id, {false, _node->getId()});
+    }
     VHIH_MUTEX_GIVE(_mutex);
 }
 
@@ -211,7 +265,7 @@ void virtualHomee::initializeWebsocketServer()
     {
         if (type == WS_EVT_CONNECT)
         {
-            this->clientConnected(client->id());
+            this->clientConnected(client);
 #ifdef DEBUG_VIRTUAL_HOMEE
             Serial.printf("ws[%s][%u] connect\n", server->url(), client->id());
             Serial.println(client->remoteIP());
@@ -253,16 +307,10 @@ void virtualHomee::initializeWebsocketServer()
                     Serial.printf("GET:nodes start  heap=%u nodes=%u\n", ESP.getFreeHeap(), nds.GetNumberOfNodes());
 #endif
                     VHIH_MUTEX_TAKE(_mutex);
-
-                    AsyncWebSocketMessageBuffer* reply = buildMessage(ws, [this](auto& out)
-                    {
-                        return nodeJson::writeNodes(nds, out);
-                    });
-                    if (reply != nullptr) client->text(reply);  // gibt den Puffer frei
+                    this->requestNodes(client->id(), {true, 0});
                     VHIH_MUTEX_GIVE(_mutex);
-#ifdef DEBUG_VIRTUAL_HOMEE
-                    Serial.printf("GET:nodes done   heap=%u\n", ESP.getFreeHeap());
-#endif
+                    // Der Rest folgt, sobald der Client Daten bestätigt.
+                    this->continueTransfer(client->id());
                 }
                 else if (message.substring(0, 9).equalsIgnoreCase("PUT:nodes")) //PUT:nodes/0/attributes?IDs=200&target_value=0.000000
                 {
@@ -340,7 +388,7 @@ void virtualHomee::sendWSMessage(JsonDocument& doc, AsyncWebSocketClient *client
     _txBuf.reserve(measureJson(doc));
     SharedBufferPrint out(_txBuf);
     serializeJson(doc, out);
-    client->text(_txBuf.data(), _txBuf.size());
+    this->sendToClient(client->id(), std::make_shared<std::vector<uint8_t>>(_txBuf), 0);
     VHIH_MUTEX_GIVE(_mutex);
 }
 
@@ -441,27 +489,270 @@ void virtualHomee::updateAttributeData(nodeAttributes* _attribute, const String&
 // Einträge daraus entfernt. Deshalb schließt die Library die Clients einzeln.
 void virtualHomee::closeClients(uint16_t code, const char* message)
 {
-    VHIH_MUTEX_TAKE(_clientsMutex);
-    const std::vector<uint32_t> ids = this->clientIds;
-    VHIH_MUTEX_GIVE(_clientsMutex);
-    for (uint32_t id : ids) ws.close(id, code, message);
+    for (uint32_t id : this->getClientIds()) ws.close(id, code, message);
 }
 
-void virtualHomee::clientConnected(uint32_t id)
+std::vector<uint32_t> virtualHomee::getClientIds()
+{
+    std::vector<uint32_t> ids;
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    ids.reserve(this->connections.size());
+    for (const Connection& connection : this->connections) ids.push_back(connection.id);
+    VHIH_MUTEX_GIVE(_clientsMutex);
+    return ids;
+}
+
+// _clientsMutex muss gehalten werden, auch solange das Ergebnis benutzt wird.
+virtualHomee::Connection* virtualHomee::findConnection(uint32_t id)
+{
+    for (Connection& connection : this->connections)
+    {
+        if (connection.id == id) return &connection;
+    }
+    return nullptr;
+}
+
+bool virtualHomee::transferRunning()
+{
+    bool running = false;
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    for (const Connection& connection : this->connections)
+    {
+        if (connection.transfer) running = true;
+    }
+    VHIH_MUTEX_GIVE(_clientsMutex);
+    return running;
+}
+
+// Die folgenden drei Funktionen setzen voraus, dass _mutex gehalten wird.
+// attributeId ist 0, wenn die Nachricht kein Attribut-Update ist. Ohne message
+// fehlte der Speicher dafür. Dann geht später der letzte Stand des Attributs raus.
+void virtualHomee::sendToAll(const AsyncWebSocketSharedBuffer& message, uint32_t attributeId)
+{
+    if (message && !this->transferRunning())
+    {
+        ws.textAll(message);
+        return;
+    }
+    for (uint32_t id : this->getClientIds()) this->sendToClient(id, message, attributeId);
+}
+
+void virtualHomee::sendToClient(uint32_t id, const AsyncWebSocketSharedBuffer& message, uint32_t attributeId)
 {
     VHIH_MUTEX_TAKE(_clientsMutex);
-    this->clientIds.push_back(id);
+    Connection* connection = this->findConnection(id);
+    if (connection != nullptr && !message && !connection->transfer)
+    {
+        connection->transfer.reset(new (std::nothrow) Transfer());
+    }
+    Transfer* transfer = connection != nullptr ? connection->transfer.get() : nullptr;
+    if (transfer != nullptr)
+    {
+        // Zwischenstände nur aufheben, solange genug Speicher da ist. Sonst
+        // reicht bei Attributen der letzte Stand.
+        const bool roomy = attributeId == 0 || largestFreeBlock() >= 2 * heapReserve;
+        if (message && roomy && transfer->waiting.size() < WS_MAX_QUEUED_MESSAGES)
+        {
+            transfer->waiting.push_back(message);
+        }
+        else if (attributeId != 0)
+        {
+            auto& changed = transfer->changedAttributes;
+            if (std::find(changed.begin(), changed.end(), attributeId) == changed.end())
+            {
+                changed.push_back(attributeId);
+            }
+        }
+    }
     VHIH_MUTEX_GIVE(_clientsMutex);
+    if (transfer == nullptr && message) ws.text(id, message);
+}
+
+void virtualHomee::requestNodes(uint32_t id, Transfer::Job job)
+{
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    Connection* connection = this->findConnection(id);
+    if (connection != nullptr)
+    {
+        if (!connection->transfer) connection->transfer.reset(new (std::nothrow) Transfer());
+        if (connection->transfer)
+        {
+            auto& jobs = connection->transfer->jobs;
+            const bool known = std::any_of(jobs.begin(), jobs.end(), [job](const Transfer::Job& other)
+            {
+                return other.allNodes == job.allNodes && other.nodeId == job.nodeId;
+            });
+            if (!known) jobs.push_back(job);
+        }
+    }
+    VHIH_MUTEX_GIVE(_clientsMutex);
+}
+
+// Sendet weiter, soweit die Verbindung gerade Daten annimmt. Darf nur aus
+// Rückrufen der TCP-Bibliothek laufen: Dort entstehen auch die Pong-Rahmen, die
+// sonst mitten in ein Fragment geraten könnten.
+void virtualHomee::continueTransfer(uint32_t id)
+{
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    Connection* connection = this->findConnection(id);
+    const bool active = connection != nullptr && connection->transfer;
+    VHIH_MUTEX_GIVE(_clientsMutex);
+    if (!active) return;
+
+    this->letCallsPass();
+    bool giveUp = false;
+    VHIH_MUTEX_TAKE(_mutex);
+    while (true)
+    {
+        AsyncWebSocketSharedBuffer message;
+        uint32_t attributeId = 0;
+
+        VHIH_MUTEX_TAKE(_clientsMutex);
+        const bool next = this->prepareNext(id, message, attributeId, giveUp);
+        VHIH_MUTEX_GIVE(_clientsMutex);
+        if (!next) break;
+
+        if (attributeId != 0)
+        {
+            nodeAttributes* attribute = this->getAttributeById(attributeId);
+            if (attribute != nullptr)
+            {
+                if (!this->writeAttributeMessage(attribute))
+                {
+                    // Beim nächsten Rückruf noch einmal versuchen.
+                    this->sendToClient(id, nullptr, attributeId);
+                    break;
+                }
+                message = std::make_shared<std::vector<uint8_t>>(_txBuf);
+            }
+        }
+        if (message) ws.text(id, message);
+    }
+    VHIH_MUTEX_GIVE(_mutex);
+
+    if (giveUp)
+    {
+#ifdef DEBUG_VIRTUAL_HOMEE
+        Serial.printf("Zu wenig Speicher zum Senden der Nodes, heap=%u\n", (unsigned)ESP.getFreeHeap());
+#endif
+        ws.close(id, 1011, "OUT_OF_MEMORY");
+    }
+}
+
+// Ein Schritt von continueTransfer(). Beide Mutexe müssen gehalten werden.
+// Liefert false, wenn es erst beim nächsten Rückruf weitergeht. Sonst ist
+// message zu senden, attributeId neu zu serialisieren oder nichts zu tun.
+bool virtualHomee::prepareNext(uint32_t id, AsyncWebSocketSharedBuffer& message, uint32_t& attributeId, bool& giveUp)
+{
+    Connection* connection = this->findConnection(id);
+    if (connection == nullptr || !connection->transfer) return false;
+    AsyncWebSocketClient* client = connection->client;
+    if (client->status() != WS_CONNECTED || client->client() == nullptr) return false;
+    Transfer& transfer = *connection->transfer;
+
+    if (transfer.sender)
+    {
+        transfer.sender->send(*client->client(), ASYNC_WRITE_FLAG_COPY);
+        if (transfer.sender->outOfMemory())
+        {
+            giveUp = this->starvedTooLong(transfer);
+            return false;
+        }
+        transfer.starvedSince = 0;
+        if (!transfer.sender->done()) return false;
+        transfer.sender.reset();
+        transfer.flushed = false;
+#ifdef DEBUG_VIRTUAL_HOMEE
+        Serial.printf("Nodes gesendet   heap=%u\n", (unsigned)ESP.getFreeHeap());
+#endif
+    }
+
+    if (transfer.waiting.empty() && transfer.changedAttributes.empty()) transfer.flushed = true;
+
+    // Zwischen zwei Jobs einmal alles Wartende senden, damit keiner den anderen aufhält.
+    if (!transfer.jobs.empty() && transfer.flushed)
+    {
+        // Die Bibliothek muss ihre eigenen Nachrichten vorher losgeworden sein.
+        if (client->queueLen() > 0) return false;
+        const Transfer::Job job = transfer.jobs.front();
+        node* single = job.allNodes ? nullptr : nds.GetNodeById(job.nodeId);
+        if (job.allNodes || single != nullptr)
+        {
+            transfer.sender.reset(job.allNodes ? new (std::nothrow) NodeSender(nds)
+                                               : new (std::nothrow) NodeSender(nds, single));
+            if (!transfer.sender || !transfer.sender->valid())
+            {
+                transfer.sender.reset();
+                giveUp = this->starvedTooLong(transfer);
+                return false;
+            }
+        }
+        transfer.jobs.erase(transfer.jobs.begin());
+        return true;
+    }
+
+    if (client->queueLen() >= WS_MAX_QUEUED_MESSAGES) return false;
+    if (!transfer.waiting.empty())
+    {
+        message = transfer.waiting.front();
+        transfer.waiting.erase(transfer.waiting.begin());
+        return true;
+    }
+    if (!transfer.changedAttributes.empty())
+    {
+        attributeId = transfer.changedAttributes.front();
+        transfer.changedAttributes.erase(transfer.changedAttributes.begin());
+        return true;
+    }
+    connection->transfer.reset();
+    return false;
+}
+
+bool virtualHomee::starvedTooLong(Transfer& transfer)
+{
+    const uint32_t now = millis();
+    if (transfer.starvedSince == 0)
+    {
+        transfer.starvedSince = now != 0 ? now : 1;
+        return false;
+    }
+    return now - transfer.starvedSince >= starvedTimeout;
+}
+
+void virtualHomee::clientConnected(AsyncWebSocketClient* client)
+{
+    const uint32_t id = client->id();
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    this->connections.push_back({id, client, nullptr});
+    VHIH_MUTEX_GIVE(_clientsMutex);
+
+    // Bestätigte Daten schaffen Platz für die nächsten Fragmente. Zuerst kommt
+    // die Bibliothek an die Reihe. Sie kann den Client dabei löschen, samt diesem
+    // Rückruf. Danach zählen deshalb nur noch die Kopien auf dem Stack.
+    client->client()->onAck([this, client, id](void*, AsyncClient*, size_t len, uint32_t time)
+    {
+        virtualHomee* self = this;
+        const uint32_t clientId = id;
+        client->_onAck(len, time);
+        self->continueTransfer(clientId);
+    });
+    client->client()->onPoll([this, client, id](void*, AsyncClient*)
+    {
+        virtualHomee* self = this;
+        const uint32_t clientId = id;
+        client->_onPoll();
+        self->continueTransfer(clientId);
+    });
     this->numberOfWSClients++;
 }
 
 void virtualHomee::clientDisconnected(uint32_t id)
 {
     VHIH_MUTEX_TAKE(_clientsMutex);
-    for (auto it = this->clientIds.begin(); it != this->clientIds.end(); ++it)
+    for (auto it = this->connections.begin(); it != this->connections.end(); ++it)
     {
-        if (*it != id) continue;
-        this->clientIds.erase(it);
+        if (it->id != id) continue;
+        this->connections.erase(it);
         break;
     }
     VHIH_MUTEX_GIVE(_clientsMutex);
@@ -567,5 +858,17 @@ virtualHomee::~virtualHomee()
 
 void virtualHomee::removeNodeById(uint32_t node_id)
 {
+    this->lockForCall();
+    const node* removed = nds.GetNodeById(node_id);
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    for (Connection& connection : this->connections)
+    {
+        if (connection.transfer && connection.transfer->sender)
+        {
+            connection.transfer->sender->nodeRemoved(removed);
+        }
+    }
+    VHIH_MUTEX_GIVE(_clientsMutex);
     nds.RemoveNodeById(node_id);
+    VHIH_MUTEX_GIVE(_mutex);
 }

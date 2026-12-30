@@ -10,7 +10,7 @@ class nodeAttributes
         callbackFunction callback = nullptr;
         uint32_t id = 0;
         uint32_t node_id = 0;
-        uint8_t instance = 0;
+        uint16_t instance = 0;
         double_t minimum = 0;
         double_t maximum = 100;
         double_t current_value = 0;
@@ -42,7 +42,7 @@ class nodeAttributes
         void setNodeId(uint32_t _node_id);
         uint32_t getNodeId();
         uint16_t getType();
-        void setInstance(uint8_t _instance);
+        void setInstance(uint16_t _instance);
         void setMinimumValue(double_t _min);
         double_t getMinimumValue();
         void setMaximumValue(double_t _max);

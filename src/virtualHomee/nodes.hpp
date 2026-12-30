@@ -12,8 +12,8 @@ class nodes
     public:
         void AddNode(node* n);
         void RemoveNodeById(int32_t nodeId);
-        uint8_t GetNumberOfNodes();
-        node* GetNode(uint8_t n);
+        uint16_t GetNumberOfNodes();
+        node* GetNode(uint16_t n);
         node* GetNodeById(int32_t nodeId);
         void GetJSONArray(JsonArray jsonDocument);
         size_t size();

@@ -95,9 +95,11 @@ Das Icon eines Nodes leitet homee **nicht** automatisch aus dem Profil ab. Ohne
 n1->setImage(NodeIconTemperature); // entspricht "nodeicon_temperature"
 ```
 
-Die maximale Anzahl an Nodes und Attributen hängt vom Arbeitsspeicher des Boards ab. Ein Attribut belegt dauerhaft rund 150 Byte. Fragt der homee alle Nodes ab, kommen für den Sendepuffer etwa 290 Byte je Attribut hinzu, und zwar als zusammenhängender Block. Auf einem NodeMCU (ESP8266) waren mit einer kleinen Testfirmware 82 Attribute möglich, 92 nicht mehr. Auf einem ESP32 waren es 302, mit PSRAM 902. Mit eigenem Code, langen Namen oder mehreren verbundenen homees sind es weniger.
+Die maximale Anzahl an Nodes und Attributen hängt vom Arbeitsspeicher des Boards ab. Ein Attribut belegt dauerhaft rund 150 Byte. Fragt der homee alle Nodes ab, sendet die Library sie in kleinen Stücken. Der Speicherbedarf dafür hängt nicht von der Anzahl der Attribute ab. Auf einem NodeMCU (ESP8266) waren mit einer kleinen Testfirmware 280 Attribute möglich, 290 nicht mehr. Für den Dauerbetrieb sind höchstens 200 zu empfehlen. Auf einem ESP32 ohne PSRAM waren es 850, darüber wurde die Übertragung langsam und brach bei 950 ab. Mit eigenem Code oder langen Namen sind es weniger.
 
-Reicht der Speicher nicht, beantwortet die Library die Abfrage nicht. Mit `-DDEBUG_VIRTUAL_HOMEE` erscheint dann ein Hinweis im seriellen Monitor.
+Reicht der Speicher zehn Sekunden lang nicht, trennt die Library die Verbindung mit dem Code 1011. Mit `-DDEBUG_VIRTUAL_HOMEE` erscheint dann ein Hinweis im seriellen Monitor.
+
+Während die Nodes gesendet werden, warten Attribut-Updates. Auf dem ESP32 kann `updateAttribute()` dabei kurz blockieren, im Test bis zu 0,1 Sekunden bei 200 und 0,25 Sekunden bei 600 Attributen. Ist der Speicher knapp oder fallen viele Updates an, sendet die Library danach nur den letzten Stand. Kurze Zwischenwerte, etwa von einem Taster, können dabei verloren gehen.
 
 Im loop bekommen die Attribute dann ihre Werte. Es empfiehlt sich daher, die Nodes im globalen Bereich zu speichern.
 
@@ -203,7 +205,8 @@ pio run
 Der RGB-Test vergleicht jeden der 16.777.216 Werte als Dezimaltext.
 Die Host-Tests prüfen die JSON-Nutzdaten von Nodes und Attribut-Updates
 sowie die UDP-Suche des ESP8266 mit einem nachgebildeten lwIP.
-Sie prüfen auch, dass bei Speichermangel kein unvollständiges JSON entsteht.
+Sie prüfen auch die WebSocket-Fragmente von `GET:nodes`, das Löschen und Ändern
+während des Sendens und das Fortsetzen nach Speichermangel.
 Die Netzwerkverbindung und das Verhalten eines physischen Hubs sind davon
 ausgenommen. Den ArduinoJson-Schwellwert für Exponentialnotation bei 1e7
 belassen. Ganzzahlen werden vor der Serialisierung als Integer gespeichert.
