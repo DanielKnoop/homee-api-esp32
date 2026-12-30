@@ -11,6 +11,8 @@ die Versionierung an [SemVer](https://semver.org/lang/de/).
   mehr erreichbar, etwa nach einem WLAN-Ausfall. Der Server behält jetzt seinen
   Port und beantwortet Anfragen im gestoppten Zustand mit 404.
 - Der ESP32 beantwortete die homee-Suche auch nach `stop()` noch.
+- `stop()` konnte auf dem ESP32 beim Trennen mehrerer Clients auf bereits
+  freigegebenen Speicher zugreifen.
 - Bei vielen Attributen konnte `GET:nodes` fehlerhaftes JSON liefern oder das Board
   neu starten. Attribute werden jetzt einzeln serialisiert, und der Speicher wird
   vorher geprüft. Reicht er nicht, sendet die Library nichts. Das gilt auch für
@@ -22,7 +24,8 @@ die Versionierung an [SemVer](https://semver.org/lang/de/).
   und bei LAN. Jetzt ist es die WLAN-MAC-Adresse des Boards. **Wer mit der alten ID
   gekoppelt hat, setzt sie mit `virtualHomee vhih("000000000000");` fest oder
   koppelt neu.**
-- Das Löschen eines `virtualHomee`-Objekts führte zum Absturz. Nach dem Löschen kann
+- Das Löschen eines `virtualHomee`-Objekts führte zum Absturz. Verbundene Clients werden
+  jetzt vorher getrennt, das dauert bis zu zwei Sekunden. Nach dem Löschen kann
   der Port noch rund zwei Minuten belegt sein. Für eine Pause deshalb `stop()` und
   `start()` verwenden.
 

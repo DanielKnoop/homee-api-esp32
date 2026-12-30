@@ -211,7 +211,7 @@ void virtualHomee::initializeWebsocketServer()
     {
         if (type == WS_EVT_CONNECT)
         {
-            this->clientConnected();
+            this->clientConnected(client->id());
 #ifdef DEBUG_VIRTUAL_HOMEE
             Serial.printf("ws[%s][%u] connect\n", server->url(), client->id());
             Serial.println(client->remoteIP());
@@ -219,7 +219,7 @@ void virtualHomee::initializeWebsocketServer()
         }
         else if (type == WS_EVT_DISCONNECT)
         {
-            this->clientDisconnected();
+            this->clientDisconnected(client->id());
 #ifdef DEBUG_VIRTUAL_HOMEE
             Serial.printf("ws[%s] disconnect: %u\n", server->url(), client->id());
 #endif
@@ -364,7 +364,7 @@ void virtualHomee::stop()
     // und der virtuelle homee bleibt unerreichbar.
     this->running = false;
     ws.enable(false);
-    ws.closeAll(4444, "DEVICE_DISCONNECT");
+    this->closeClients(4444, "DEVICE_DISCONNECT");
     ws.cleanupClients();
     this->stopDiscoveryService();
 }
@@ -437,13 +437,34 @@ void virtualHomee::updateAttributeData(nodeAttributes* _attribute, const String&
     this->updateAttribute(_attribute);
 }
 
-void virtualHomee::clientConnected()
+// ws.closeAll() läuft über die Client-Liste, während close() auf dem ESP32 sofort
+// Einträge daraus entfernt. Deshalb schließt die Library die Clients einzeln.
+void virtualHomee::closeClients(uint16_t code, const char* message)
 {
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    const std::vector<uint32_t> ids = this->clientIds;
+    VHIH_MUTEX_GIVE(_clientsMutex);
+    for (uint32_t id : ids) ws.close(id, code, message);
+}
+
+void virtualHomee::clientConnected(uint32_t id)
+{
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    this->clientIds.push_back(id);
+    VHIH_MUTEX_GIVE(_clientsMutex);
     this->numberOfWSClients++;
 }
 
-void virtualHomee::clientDisconnected()
+void virtualHomee::clientDisconnected(uint32_t id)
 {
+    VHIH_MUTEX_TAKE(_clientsMutex);
+    for (auto it = this->clientIds.begin(); it != this->clientIds.end(); ++it)
+    {
+        if (*it != id) continue;
+        this->clientIds.erase(it);
+        break;
+    }
+    VHIH_MUTEX_GIVE(_clientsMutex);
     this->numberOfWSClients--;
 }
 
@@ -508,9 +529,39 @@ virtualHomee::virtualHomee()
 virtualHomee::~virtualHomee()
 {
     this->running = false;
-    ws.closeAll();
+    ws.enable(false);
+
+    // Offene TCP-Verbindungen verweisen auf ihren WebSocket-Client. Deshalb erst
+    // löschen, wenn alle Clients getrennt sind.
+    auto waitForClients = [this]()
+    {
+        const uint32_t begin = millis();
+        while (this->numberOfWSClients > 0 && millis() - begin < 1000) delay(10);
+        return this->numberOfWSClients == 0;
+    };
+    this->closeClients();
+    if (!waitForClients())
+    {
+        // Ohne Antwort der Gegenstelle, etwa bei fehlendem WLAN, hart trennen.
+        std::vector<AsyncClient*> connections;
+        for (auto& client : ws.getClients())
+        {
+            if (client.client() != nullptr) connections.push_back(client.client());
+        }
+        for (AsyncClient* connection : connections)
+        {
+#if defined(ESP32)
+            connection->close();
+#else
+            connection->close(true);
+#endif
+        }
+        waitForClients();
+    }
+    ws.count();  // wartet, bis ein gerade laufendes Entfernen fertig ist
 #if defined(ESP32)
     if (_mutex) vSemaphoreDelete(_mutex);
+    if (_clientsMutex) vSemaphoreDelete(_clientsMutex);
 #endif
 }
 

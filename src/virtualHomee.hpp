@@ -67,19 +67,22 @@ private:
     // Eliminates per-message heap allocation in the hot path.
 #if defined(ESP32)
     SemaphoreHandle_t _mutex = xSemaphoreCreateMutex();
+    SemaphoreHandle_t _clientsMutex = xSemaphoreCreateMutex();  // schützt clientIds
     std::atomic<size_t> numberOfWSClients{0};
 #else
     size_t numberOfWSClients = 0;
 #endif
     std::vector<uint8_t> _txBuf;
+    std::vector<uint32_t> clientIds;
 
     void getSettings(JsonObject jsonDoc);
     void startDiscoveryService();
     void stopDiscoveryService();
     String getUrlParameterValue(const String& url,const String& parameterName);
     void sendWSMessage(JsonDocument& doc, AsyncWebSocketClient *client);
-    void clientConnected();
-    void clientDisconnected();
+    void clientConnected(uint32_t id);
+    void clientDisconnected(uint32_t id);
+    void closeClients(uint16_t code = 0, const char* message = nullptr);
     void initializeWebServer();
     void initializeWebsocketServer();
     static void handleHttpPostRequest(virtualHomee* context, AsyncWebServerRequest *request);
