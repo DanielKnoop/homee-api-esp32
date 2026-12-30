@@ -52,7 +52,7 @@ private:
     const char* access_token = "iK8sd0SmfulPqbnsXYqqzebLrGb0tWjaNKFmt7jHfrz1Fkj1aRwJWWc7uFnElKjs";
 
     AsyncWebServer server;
-    AsyncWebSocket ws;
+    AsyncWebSocket& ws;  // Gehört nach addHandler() dem Server, der es auch löscht.
 #if defined(ESP32)
     AsyncUDP udp;
 #else
