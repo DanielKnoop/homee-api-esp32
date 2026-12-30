@@ -34,7 +34,7 @@
         "owner": "ESP32Async",
         "name": "ESPAsyncWebServer",
         "version": "^3.12.1",
-        "platforms": ["espressif32"]
+        "platforms": ["espressif32", "espressif8266"]
       },
       {
         "owner": "ESP32Async",
@@ -43,20 +43,9 @@
         "platforms": ["espressif32"]
       },
       {
-        "owner": "mathieucarbou",
-        "name": "ESPAsyncWebServer",
-        "version": "^3.6.0",
-        "platforms": ["espressif8266"]
-      },
-      {
-        "owner": "esphome",
-        "name": "ESPAsyncTCP-esphome",
+        "owner": "ESP32Async",
+        "name": "ESPAsyncTCP",
         "version": "^2.0.0",
-        "platforms": ["espressif8266"]
-      },
-      {
-        "owner": "me-no-dev",
-        "name": "ESPAsyncUDP",
         "platforms": ["espressif8266"]
       }
     ],

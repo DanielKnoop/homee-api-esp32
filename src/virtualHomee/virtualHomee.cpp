@@ -1,4 +1,9 @@
 #include "virtualHomee.hpp"
+#include "virtualHomee/nodeJson.hpp"
+
+#if defined(ESP32)
+#include <esp_heap_caps.h>
+#endif
 
 namespace {
     class SharedBufferPrint : public Print {
@@ -14,6 +19,44 @@ namespace {
             return len;
         }
     };
+
+    // Bleibt neben dem Sendepuffer für ArduinoJson, WebSocket und TCP frei.
+    constexpr size_t heapReserve = 4096;
+
+    size_t largestFreeBlock()
+    {
+#if defined(ESP8266)
+        return ESP.getMaxFreeBlockSize();
+#else
+        // ESP.getMaxAllocHeap() würde vorhandenes PSRAM nicht mitzählen.
+        return heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
+#endif
+    }
+
+    // Baut eine Nachricht in einem Puffer passender Größe auf. write bekommt
+    // zuerst einen Zähler und dann den Puffer. Liefert nullptr, wenn der
+    // Speicher nicht reicht, damit nie unvollständiges JSON gesendet wird.
+    // makeBuffer() prüft das nicht selbst, sondern löst einen Neustart aus.
+    template <typename Writer>
+    AsyncWebSocketMessageBuffer* buildMessage(AsyncWebSocket& ws, Writer write)
+    {
+        nodeJson::Counter counter;
+        if (write(counter) && largestFreeBlock() >= counter.length + heapReserve)
+        {
+            AsyncWebSocketMessageBuffer* message = ws.makeBuffer(counter.length);
+            if (message != nullptr)
+            {
+                nodeJson::Buffer out(message->get(), counter.length);
+                if (write(out) && out.complete()) return message;
+                delete message;
+            }
+        }
+#ifdef DEBUG_VIRTUAL_HOMEE
+        Serial.printf("Zu wenig Speicher fuer %u Byte JSON, freier Block %u\n",
+                      (unsigned)counter.length, (unsigned)largestFreeBlock());
+#endif
+        return nullptr;
+    }
 }
 
 void virtualHomee::getSettings(JsonObject jsonDoc)
@@ -91,13 +134,14 @@ void virtualHomee::updateNode(node* _node)
     if (ws.count() == 0) return;
 
     VHIH_MUTEX_TAKE(_mutex);
-    JsonDocument doc;
-    _node->AddJSONObject(doc["node"].to<JsonObject>());
-    _txBuf.clear();
-    _txBuf.reserve(measureJson(doc));
-    SharedBufferPrint out(_txBuf);
-    serializeJson(doc, out);
-    ws.textAll(_txBuf.data(), _txBuf.size());
+    AsyncWebSocketMessageBuffer* message = buildMessage(ws, [_node](auto& out)
+    {
+        nodeJson::writeText(out, "{\"node\":");
+        if (!nodeJson::writeNode(*_node, out)) return false;
+        nodeJson::writeText(out, "}");
+        return true;
+    });
+    if (message != nullptr) ws.textAll(message);  // gibt den Puffer frei
     VHIH_MUTEX_GIVE(_mutex);
 }
 
@@ -207,51 +251,11 @@ void virtualHomee::initializeWebsocketServer()
 #endif
                     VHIH_MUTEX_TAKE(_mutex);
 
-                    // Pass 1: count bytes without buffering
-                    struct CountPrint : Print {
-                        size_t total = 0;
-                        size_t write(uint8_t) override                  { total++; return 1; }
-                        size_t write(const uint8_t*, size_t l) override  { total += l; return l; }
-                    } counter;
-                    counter.print("{\"nodes\":[");
-                    for (uint8_t i = 0; i < nds.GetNumberOfNodes(); i++) {
-                        if (i > 0) counter.print(',');
-                        JsonDocument nodeDoc;
-                        nds.GetNode(i)->AddJSONObject(nodeDoc.to<JsonObject>());
-                        serializeJson(nodeDoc, counter);
-                    }
-                    counter.print("]}");
-
-                    // Allocate exact-size WS buffer — client->text() moves the shared_ptr, no copy
-                    AsyncWebSocketMessageBuffer* wsBuf = ws.makeBuffer(counter.total);
-                    if (!wsBuf) {
-#ifdef DEBUG_VIRTUAL_HOMEE
-                        Serial.printf("GET:nodes makeBuffer(%u) failed heap=%u\n", counter.total, ESP.getFreeHeap());
-#endif
-                        VHIH_MUTEX_GIVE(_mutex);
-                        return;
-                    }
-#ifdef DEBUG_VIRTUAL_HOMEE
-                    Serial.printf("GET:nodes buf=%u heap=%u\n", counter.total, ESP.getFreeHeap());
-#endif
-
-                    // Pass 2: serialize directly into WebSocket buffer
-                    struct RawPrint : Print {
-                        uint8_t* ptr; size_t pos;
-                        explicit RawPrint(uint8_t* p) : ptr(p), pos(0) {}
-                        size_t write(uint8_t c) override                  { ptr[pos++] = c; return 1; }
-                        size_t write(const uint8_t* d, size_t l) override { memcpy(ptr+pos, d, l); pos+=l; return l; }
-                    } raw(wsBuf->get());
-                    raw.print("{\"nodes\":[");
-                    for (uint8_t i = 0; i < nds.GetNumberOfNodes(); i++) {
-                        if (i > 0) raw.print(',');
-                        JsonDocument nodeDoc;
-                        nds.GetNode(i)->AddJSONObject(nodeDoc.to<JsonObject>());
-                        serializeJson(nodeDoc, raw);
-                    }
-                    raw.print("]}");
-
-                    client->text(wsBuf);  // transfers shared_ptr ownership, deletes wsBuf wrapper
+                    AsyncWebSocketMessageBuffer* reply = buildMessage(ws, [this](auto& out)
+                    {
+                        return nodeJson::writeNodes(nds, out);
+                    });
+                    if (reply != nullptr) client->text(reply);  // gibt den Puffer frei
                     VHIH_MUTEX_GIVE(_mutex);
 #ifdef DEBUG_VIRTUAL_HOMEE
                     Serial.printf("GET:nodes done   heap=%u\n", ESP.getFreeHeap());
@@ -359,30 +363,46 @@ void virtualHomee::stop()
 
 void virtualHomee::startDiscoveryService()
 {
-    if (udp.listen(15263))
+    // Antwort auf eine Suchanfrage, leer bei einer fremden homee-ID.
+    auto answer = [this](const String& message) -> String
     {
 #ifdef DEBUG_VIRTUAL_HOMEE
-        Serial.print("UDP Listening on IP: ");
-        Serial.println(WiFi.localIP());
+        Serial.print("UDP Message received: ");
+        Serial.println(message);
 #endif
-        udp.onPacket([this](AsyncUDPPacket packet)
+        if (!message.equalsIgnoreCase(this->getHomeeId())) return String();
+        return "initialized:" + this->getHomeeId() + ":" + this->getHomeeId() + ":homee";
+    };
+
+#if defined(ESP32)
+    const bool listening = udp.listen(15263);
+    if (listening)
+    {
+        udp.onPacket([answer](AsyncUDPPacket packet)
         {
             char msgBuf[packet.length() + 1];
             memcpy(msgBuf, packet.data(), packet.length());
             msgBuf[packet.length()] = '\0';
-            String message(msgBuf);
-#ifdef DEBUG_VIRTUAL_HOMEE
-            Serial.print("UDP Message reveived: ");
-            Serial.println(message);
-#endif
-
-            if (message.equalsIgnoreCase(this->getHomeeId()))
+            const String reply = answer(String(msgBuf));
+            if (reply.length() > 0)
             {
-                String reply = "initialized:" + this->getHomeeId() + ":" + this->getHomeeId() + ":homee";
                 packet.write((const uint8_t*)reply.c_str(), reply.length());
             }
         });
     }
+#else
+    const bool listening = udp.listen(15263, answer);
+#endif
+
+#ifdef DEBUG_VIRTUAL_HOMEE
+    if (listening)
+    {
+        Serial.print("UDP Listening on IP: ");
+        Serial.println(WiFi.localIP());
+    }
+#else
+    (void)listening;
+#endif
 }
 
 void virtualHomee::stopDiscoveryService()
